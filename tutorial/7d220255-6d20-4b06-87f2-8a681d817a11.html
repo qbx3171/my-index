@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<script>if(location.protocol==="http:"&&/(^|\.)lezhesoft\.cn$/.test(location.hostname))location.replace("https://"+location.host+location.pathname+location.search+location.hash);</script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="applicable-device" content="pc,mobile">
+<title>Topaz Video AI使用教程：AI视频放大与修复实测_乐哲软件教程</title>
+<meta name="description" content="Topaz Video AI 是桌面端 AI 视频增强工具，本教程实测演示低清视频放大、老录像修复与插帧的完整流程：模型选择、短预览对比、降噪锐化参数参考、ProRes 与 H.264 导出策略，以及显存不足和人脸塑料感的应对办法，帮你在购入前判断它是否适合你的老片修复需求">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<link rel="canonical" href="https://www.lezhesoft.cn/tutorial/7d220255-6d20-4b06-87f2-8a681d817a11.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="乐哲软件">
+<meta property="og:title" content="Topaz Video AI使用教程：AI视频放大与修复实测_乐哲软件教程">
+<meta property="og:description" content="Topaz Video AI 是桌面端 AI 视频增强工具，本教程实测演示低清视频放大、老录像修复与插帧的完整流程：模型选择、短预览对比、降噪锐化参数参考、ProRes 与 H.264 导出策略，以及显存不足和人脸塑料感的应对办法，帮你在购入前判断它是否适合你的老片修复需求">
+<meta property="og:url" content="https://www.lezhesoft.cn/tutorial/7d220255-6d20-4b06-87f2-8a681d817a11.html">
+
+<meta property="og:image" content="https://www.lezhesoft.cn/tutorial/cover/7d220255-6d20-4b06-87f2-8a681d817a11.png"><script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"Topaz Video AI使用教程：AI视频放大与修复实测","image":"https://www.lezhesoft.cn/tutorial/cover/7d220255-6d20-4b06-87f2-8a681d817a11.png","datePublished":"2026-11-29T23:59:20.050561+00:00","dateModified":"2026-11-29T23:59:20.050561+00:00","author":{"@type":"Organization","name":"乐哲软件","url":"https://www.lezhesoft.cn/"},"publisher":{"@type":"Organization","name":"乐哲软件","url":"https://www.lezhesoft.cn/"}}</script>
+<style>
+body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;margin:0;color:#1a1a1a;line-height:1.8}
+/* 内页导航（与首页方案B胶囊导航同款视觉） */
+header{position:sticky;top:0;z-index:90;background:rgba(255,255,255,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid #e8edf4;padding:10px 20px}
+.hd-in{max-width:1200px;margin:0 auto;display:flex;align-items:center;gap:14px}
+.hd-logo{display:flex;align-items:center;gap:8px;text-decoration:none;flex:0 0 auto}
+.hd-mark{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#0077ff,#6c5ce7);color:#fff;font-weight:800;display:inline-flex;align-items:center;justify-content:center;font-size:15px}
+.hd-brand{font-weight:800;font-size:1.02rem;color:#1c2333}
+.nav-links{display:flex;align-items:center;gap:2px;list-style:none;background:#f2f5fa;border:1px solid #e5eaf2;border-radius:50px;padding:3px;margin:0 auto}
+.nav-links a{font-size:.86rem;font-weight:500;color:#41506b;text-decoration:none;padding:7px 15px;border-radius:50px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;transition:.15s}
+.nav-links a:hover{color:#1c2333;background:#fff}
+.nav-links a.active{background:#fff;color:#0088ff;font-weight:700;box-shadow:0 2px 8px rgba(15,26,46,.10)}
+.nav-links a.nav-ai{color:#41506b;font-weight:700;background-image:linear-gradient(135deg,#0077ff,#6c5ce7);background-repeat:no-repeat;background-size:0% 100%;background-position:left center;transition:background-size .3s,color .3s}
+.nav-links a.nav-ai:hover{background-size:100% 100%;color:#fff}
+.nav-links a.nav-ai.active{background-size:100% 100%;color:#fff}
+.hd-search{margin:0 0 0 auto;display:flex;gap:6px;flex:0 0 auto}
+.hd-search input{width:150px;padding:7px 11px;border:1px solid #e5eaf2;border-radius:8px;font-size:14px;outline:none;font-family:inherit;background:#f7f9fc;color:#1a1a1a}
+.hd-search input:focus{border-color:#0077ff;background:#fff}
+.hd-search button{padding:7px 13px;border:0;border-radius:8px;background:linear-gradient(135deg,#0077ff,#6c5ce7);color:#fff;font-size:14px;cursor:pointer;font-family:inherit}
+/* 中屏：搜索收紧 */
+@media(max-width:1000px){.hd-search input{width:110px}.nav-links a{padding:6px 11px;font-size:.8rem}}
+/* 移动端：导航条变全宽横向滑动，搜索隐藏（进入搜索页用） */
+@media(max-width:768px){
+.hd-in{flex-wrap:wrap;gap:10px}
+.hd-search{display:none}
+.nav-links{order:3;width:100%;overflow-x:auto;scrollbar-width:none;border-radius:12px;padding:3px;margin:0;-webkit-overflow-scrolling:touch}
+.nav-links::-webkit-scrollbar{display:none}
+.nav-links a{padding:7px 13px;font-size:.82rem}
+}
+@media(max-width:380px){.hd-brand{font-size:.92rem}.hd-mark{width:26px;height:26px;font-size:13px}}
+main{max-width:760px;margin:0 auto;padding:24px 20px}
+.meta{color:#666;font-size:14px;margin:6px 0 18px}.meta span{margin-right:14px}
+.btn{display:inline-block;background:#0077ff;color:#fff;padding:11px 28px;border-radius:8px;text-decoration:none;font-size:16px;margin:10px 0}
+.rel{margin-top:36px;border-top:1px solid #eee;padding-top:18px}
+.cta{margin-top:26px;padding:13px 16px;background:#f0f6ff;border:1px solid #d8e6ff;border-radius:9px;font-size:14px;line-height:1.9;color:#333}
+.cta a{color:#0077ff;text-decoration:none;font-weight:500}
+.rel a{display:inline-block;margin:0 10px 10px 0;color:#0077ff;text-decoration:none}
+article img{max-width:100%}
+footer{max-width:760px;margin:0 auto;padding:20px;color:#888;font-size:13px}
+footer a{color:#888}
+nav.crumb{font-size:13px;color:#999;margin-bottom:12px}nav.crumb a{color:#999;text-decoration:none}
+h1{font-size:24px;margin:8px 0}
+</style>
+</head>
+<body>
+<header>
+<div class="hd-in">
+<a class="hd-logo" href="https://www.lezhesoft.cn/"><span class="hd-mark">乐</span><span class="hd-brand">乐哲软件</span></a>
+<ul class="nav-links">
+<li><a href="https://www.lezhesoft.cn/">首页</a></li>
+<li><a href="https://www.lezhesoft.cn/all.html">软件库</a></li>
+<li><a href="https://www.lezhesoft.cn/ai/index.html" class="nav-ai">AI工具集</a></li>
+<li><a href="https://www.lezhesoft.cn/sitemap.html">搜索</a></li>
+</ul>
+<form class="hd-search" action="https://www.lezhesoft.cn/sitemap.html" method="get" role="search"><input type="search" name="q" placeholder="搜索软件" aria-label="搜索软件" autocomplete="off"><button type="submit">搜索</button></form>
+</div>
+<script>(function(){var p=location.pathname;document.querySelectorAll(".nav-links a").forEach(function(a){var h=a.pathname||a.getAttribute("href")||"";if(h.indexOf("/ai/")===0&&p.indexOf("/ai/")===0)a.classList.add("active");else if(h.indexOf("/all.html")===0&&(p.indexOf("/soft/")===0||p.indexOf("/cat/")===0))a.classList.add("active");else if((h==="/"||h==="/index.html")&&(p==="/"||p==="/index.html"))a.classList.add("active");});var f=document.querySelector(".hd-search input");if(f&&f.value===""){var q=new URLSearchParams(location.search).get("q");if(q)f.value=q;}})();</script>
+</header>
+<main>
+<nav class="crumb"><a href="https://www.lezhesoft.cn/">首页</a> / 媒体工具教程</nav>
+<h1>Topaz Video AI使用教程：AI视频放大与修复实测</h1>
+<div class="meta"><span>发布：2026-11-29</span><span>分类：<a href="https://www.lezhesoft.cn/cat/meiti-gongju.html">媒体工具</a></span></div>
+<img src="https://www.lezhesoft.cn/tutorial/cover/7d220255-6d20-4b06-87f2-8a681d817a11.png" alt="Topaz Video AI使用教程：AI视频放大与修复实测封面图" width="1200" height="630" loading="eager" style="width:100%;max-width:760px;height:auto;border-radius:10px;margin:14px 0;box-shadow:0 2px 10px rgba(0,0,0,.08)">
+<article><h2>软件简介与适用场景</h2>
+<p>Topaz Video AI 是 Topaz Labs 出品的桌面端 AI 视频增强软件。它的定位不是"生成视频"，而是改善已有素材的画质：把低分辨率视频放大到高清甚至 4K、老录像带与 DVD 去隔行修复、夜景和高压缩素材的降噪锐化、插帧提升流畅度做慢动作、手持画面稳定等。比较典型的用途包括修复家庭老录像、把低清库存素材提升到高清项目、给运动镜头补帧等。需要提醒的是，AI 是"推测式重建"，无法恢复画面里原本不存在的真实细节，参数开得过强反而容易出现塑料感、闪烁或边缘伪影，所以本教程会强调"短预览对比、适度调参"的习惯。</p>
+<h2>安装与首次准备</h2>
+<p>从 Topaz Labs 官网下载对应系统的安装包，软件同时提供 Windows 与 macOS 版本。AI 处理对显卡和内存要求较高，低配设备建议先拿 10 秒左右的小样试跑一遍，确认处理速度可以接受再投入整片。首次启动需要登录账号，试用期功能完整，可以先用短片段实测效果再决定是否购买。界面大致分三块：左侧素材列表、中间预览对比窗口、右侧增强参数面板，所有模型和输出设置都集中在右侧完成。</p>
+<h2>核心操作流程：选模型、短预览、调参、批量导出</h2>
+<p>推荐按下面四步走，不要一上来就把所有处理叠满：</p>
+<p>1. 选模型：通用放大选 Proteus，可调参数最全；噪点重的夜景或老录像选 Artemis、Iris 这类修复向模型；要提升帧率或做慢动作用 Chronos 插帧模型。</p>
+<p>2. 短预览：用预览窗口对比处理前后，重点检查人脸、文字、头发丝和运动边缘，这些位置最容易暴露伪影；单看静帧往往发现不了动态问题。</p>
+<p>3. 调参：锐化建议 0.2–0.5（过高容易出白边）、压缩修复 0.3–0.6、降噪按噪点轻重 0.3–0.8；老素材修复更推荐"适度降噪、保留颗粒感"，避免过度平滑。</p>
+<p>4. 导出：需要多轮迭代的修复项目，建议输出 ProRes、DNxHR 这类剪辑中间格式，后续调色缩放画质损失小；单轮直接交付可选 H.264/H.265 控制文件体积。帧率默认保持原始帧率，补帧会让处理时间明显增加，按需开启。</p>
+<h2>常见问题 FAQ</h2>
+<p><strong>Q1：放大倍数越高越好吗？</strong>不是。低清源直接拉 4 倍到 4K，模型推理空间过大，纹理容易失真；一般 2 倍放大配合后续剪辑软件缩放更稳。</p>
+<p><strong>Q2：处理到一半报显存不足怎么办？</strong>先关闭后台占用显卡的程序（浏览器、直播、剪辑软件），或在设置里把处理分块尺寸调小，速度会慢一些但能完整跑完。</p>
+<p><strong>Q3：为什么处理完人脸有"塑料感"？</strong>通常是降噪和细节增强叠加过满，把强度往下调一两档，或换更保守的模型重新对比预览。</p></article>
+<div class="cta"><strong>教程里的软件去哪下载？</strong>本站全部软件免费下载，注册登录后即可获取下载地址，完全免费，无需付费开通。<a href="https://www.lezhesoft.cn/">免费注册 →</a></div>
+<div class="rel"><strong>相关软件下载：</strong><br><a href="https://www.lezhesoft.cn/soft/mrlfvp0lpwwo.html">Topaz Video AI视频无损缩放增强</a><a href="https://www.lezhesoft.cn/soft/mssritmzusie.html">Topaz Video ProAI视频无损缩放增强</a></div><div class="rel"><strong>相关教程：</strong><br><a href="https://www.lezhesoft.cn/tutorial/e6f54af7-4926-4574-a369-8c808f6a593a.html">Eagle使用教程：修图师素材库搭建与分类检索</a><a href="https://www.lezhesoft.cn/tutorial/b734102f-efe6-4faa-b199-a590cd7c0e1f.html">GIMP使用教程：从PS迁移必改的5个设置与基础修图流程</a><a href="https://www.lezhesoft.cn/tutorial/0ba942be-19fc-4482-9ad8-d1488b22e315.html">WorkBuddy使用教程：用AI把大纲变成一份可用PPT</a><a href="https://www.lezhesoft.cn/tutorial/6c50345d-1214-4d73-acbc-c665aab664c2.html">Parallels Desktop使用教程：在Mac上装Windows的正确流程</a><a href="https://www.lezhesoft.cn/tutorial/24929da4-ff46-46b3-b05f-11a39f79030d.html">傲梅轻松备份使用教程：系统备份、还原与克隆硬盘入门指南</a><a href="https://www.lezhesoft.cn/tutorial/dae5bb93-7285-45d9-868f-50f1fb3cc259.html">Keka使用教程：Mac解压rar/7z与压缩包密码处理</a></div>
+</main>
+<footer><a href="https://www.lezhesoft.cn/">乐哲软件官网</a> · © 2026 乐哲软件 lezhesoft.cn · <a href="https://www.lezhesoft.cn/ai/index.html">AI 工具</a> · <a href="https://www.lezhesoft.cn/sitemap.html">网站地图</a> · <a href="https://www.lezhesoft.cn/copyright.html">版权声明</a></footer>
+</body></html>

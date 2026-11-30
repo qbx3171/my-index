@@ -39,8 +39,8 @@
 | 20 | 2026-11-26 | 四 | 驱动别乱更！这些坑要避开 | 避坑 | Driver Booster 13 Pro 驱动更新工具 | Driver Booster使用教程：驱动更新与回滚避坑 | 已写 2026-11-26 · af0c830b |
 | 21 | 2026-11-27 | 五 | 素材库用半年，我只靠这套标签流 | 人设 | Eagle  图像管理查看（Mac版） | Eagle使用教程：智能文件夹与自动标签工作流 | 已写 2026-11-27 · 2e65ff7f |
 | 22 | 2026-11-28 | 六 | 装机必备！免费的压缩神器 | 合集 | 7-Zip 中文优化版 解压缩软件 | 7-Zip使用教程：压缩解压与加密分卷入门 | 已写 2026-11-28 · 197a7217 |
-| 23 | 2026-11-29 | 日 | C盘又红了？3分钟揪出大文件 | 痛点 | Everything 文件搜索利器 | Everything使用教程：3分钟找出C盘占用最大的文件 | 待写 |
-| 24 | 2026-11-30 | 一 | 实测AI视频放大：老片能救回来吗 | AI实测 | Topaz Video AI视频无损缩放增强 | Topaz Video AI使用教程：AI视频放大与修复实测 | 待写 |
+| 23 | 2026-11-29 | 日 | C盘又红了？3分钟揪出大文件 | 痛点 | Everything 文件搜索利器 | Everything使用教程：3分钟找出C盘占用最大的文件 | 跳过 · 11-29 无运行 |
+| 24 | 2026-11-30 | 一 | 实测AI视频放大：老片能救回来吗 | AI实测 | Topaz Video AI视频无损缩放增强 | Topaz Video AI使用教程：AI视频放大与修复实测 | 已写 2026-11-30 · 7d220255 |
 | 25 | 2026-12-01 | 二 | CorelDRAW这5个技巧，排版快一半 | 隐藏技巧 | CorelDRAW Graphics Suite | CorelDRAW使用教程：5个提效隐藏技巧与快捷键 | 待写 |
 | 26 | 2026-12-02 | 三 | Mac装Windows：VMware怎么配 | Mac | VMware Fusion Pro | VMware Fusion使用教程：Mac上跑Windows的配置要点 | 待写 |
 | 27 | 2026-12-03 | 四 | PDF改字别乱下软件，先看这几个坑 | 避坑 | PDF-XChange Editor Plus PDF编辑器 | PDF-XChange Editor使用教程：PDF编辑与常见坑 | 待写 |
