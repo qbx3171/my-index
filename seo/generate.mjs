@@ -164,6 +164,9 @@ const tutorials = applyFixups(await sb("tutorials?select=*&limit=500"));
 // （6058916d / c298b689 的存储层数据已于 2026-11-03 经服务端探测确认干净，
 //   残留 FFD 纯属传输噪声，母本用于中和传输层损坏，不是源数据损坏。）
 const DATA_MASTERS = [
+  // CorelDRAW 教程（2026-12-01 新增）：长中文正文传输易损坏，母本兜底
+  { table: "tutorials", id: "3c7fd22c-e9d2-4a8d-9f7f-8f50063b2f30", field: "content", file: "content-master-3c7fd22c.txt" },
+  { table: "tutorials", id: "3c7fd22c-e9d2-4a8d-9f7f-8f50063b2f30", field: "summary", file: "summary-master-3c7fd22c.txt" },
   // Topaz Video AI 教程（2026-11-30 新增）：长中文正文传输易损坏，母本兜底
   { table: "tutorials", id: "7d220255-6d20-4b06-87f2-8a681d817a11", field: "content", file: "content-master-7d220255.txt" },
   { table: "tutorials", id: "7d220255-6d20-4b06-87f2-8a681d817a11", field: "summary", file: "summary-master-7d220255.txt" },

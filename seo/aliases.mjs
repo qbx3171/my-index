@@ -15,7 +15,11 @@ export const norm = (s) => String(s || "").toLowerCase().replace(/\s+/g, "");
 // 都会产出别名 windows，于是 Parallels Desktop教程（标题含「在Mac上装Windows」）被错配成这三款的
 // 「相关软件下载」——教程页 4 条出链里 3 条无关（已实测确认）。这类平台/家族词不具区分度，一律不用。
 const STOP = new Set(["windows", "mac", "macos", "os", "office", "adobe", "pdf", "linux", "android", "ios", "pc", "pro"]);
-const usable = (a) => a && !STOP.has(a);
+// 2026-12-01：厂商家族词。首个单词 ≥6 字符的单词别名规则会给 JetBrains/Autodesk/微软系等
+// 多款产品产出同一个家族词别名（jetbrains/autodesk/microsoft/google…），教程标题一旦提到
+// 厂商名就可能链到错误产品页，这些不具产品区分度的词一律不用。
+const FAMILY = new Set(["microsoft", "google", "jetbrains", "autodesk", "techsmith", "wondershare", "mathworks", "capture", "advanced", "perfectly"]);
+const usable = (a) => a && !STOP.has(a) && !FAMILY.has(a);
 // 去掉尾部版本号只有当拉丁段里确实有 ≥2 个字母词时才成立（totaluninstall2026 → totaluninstall ✓；
 // windows10 → windows ✗，那是把品牌词单独拎出来当别名，最容易泛匹配）
 const multiWord = (s) => ((s.match(/[a-z]{2,}/g) || []).length >= 2);
@@ -57,6 +61,12 @@ export function aliasesOf(name) {
   if (words.length >= 2) {
     const two = norm(words.slice(0, 2).join(" "));
     if (two.length >= 5 && two !== key && !out.some((x) => x.a === two)) out.push({ a: two, full: false });
+    // 2026-12-01：全拉丁多词名（如「CorelDRAW Graphics Suite」）此前只有完整名与两词前缀，
+    // 教程标题只写品牌短名（「CorelDRAW使用教程」）时双向都不互链——新内容上线即缺链。
+    // 补首个单词别名：≥6 字符且不在 STOP/FAMILY（泛词与厂商家族词不具区分度）。
+    // 实测全站影响面 = 5 对新互链（CorelDRAW/AdGuard/Parallels/Photon Studio/Photoshop Beta），零误配。
+    const first = words[0].toLowerCase().replace(/^[^A-Za-z0-9]+/, "").replace(/[^A-Za-z0-9.+#&_-]+$/, "");
+    if (first.length >= 6 && usable(first) && !out.some((x) => x.a === first)) out.push({ a: first, full: false });
   }
   // 长别名优先，避免短别名先把不相关页面拉进来
   out.sort((x, y) => (y.full ? 1 : 0) - (x.full ? 1 : 0) || y.a.length - x.a.length);
