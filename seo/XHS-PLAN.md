@@ -42,7 +42,7 @@
 | 23 | 2026-11-29 | 日 | C盘又红了？3分钟揪出大文件 | 痛点 | Everything 文件搜索利器 | Everything使用教程：3分钟找出C盘占用最大的文件 | 跳过 · 11-29 无运行 |
 | 24 | 2026-11-30 | 一 | 实测AI视频放大：老片能救回来吗 | AI实测 | Topaz Video AI视频无损缩放增强 | Topaz Video AI使用教程：AI视频放大与修复实测 | 已写 2026-11-30 · 7d220255 |
 | 25 | 2026-12-01 | 二 | CorelDRAW这5个技巧，排版快一半 | 隐藏技巧 | CorelDRAW Graphics Suite | CorelDRAW使用教程：5个提效隐藏技巧与快捷键 | 已写 2026-12-01 · 3c7fd22c |
-| 26 | 2026-12-02 | 三 | Mac装Windows：VMware怎么配 | Mac | VMware Fusion Pro | VMware Fusion使用教程：Mac上跑Windows的配置要点 | 待写 |
+| 26 | 2026-12-02 | 三 | Mac装Windows：VMware怎么配 | Mac | VMware Fusion Pro | VMware Fusion使用教程：Mac上跑Windows的配置要点 | 已写 2026-12-02 · 07b5461c |
 | 27 | 2026-12-03 | 四 | PDF改字别乱下软件，先看这几个坑 | 避坑 | PDF-XChange Editor Plus PDF编辑器 | PDF-XChange Editor使用教程：PDF编辑与常见坑 | 待写 |
 | 28 | 2026-12-04 | 五 | Mac转格式，我用了4年的小工具 | 人设 | Permute 4 - Mac图片音视频格式转换工具 | Permute 4使用教程：Mac视频格式转换的批处理流程 | 待写 |
 
@@ -69,7 +69,7 @@
 | 压缩 | Keka ✓ · Bandizip ✓ · 7-Zip ✗ · WinRAR ✗ |
 | 三维 | Autodesk Maya ✗ · Rhino ✗ · Autodesk CAD ✗ · SketchUp ✗ · 3ds Max ✗ · 中望CAD ✗ |
 | AI/开发 | WorkBuddy ✓ · 豆包电脑版 ✓ · JetBrains PyCharm ✗ |
-| Mac 专属 | App Cleaner & Uninstaller ✓ · Parallels Desktop ✓ · VMware Fusion ✗ · MuMuPlayer ✗ · Permute 4 ✗ · Keka ✓ · Eagle ✓ · Capture One ✗ |
+| Mac 专属 | App Cleaner & Uninstaller ✓ · Parallels Desktop ✓ · VMware Fusion ✓ · MuMuPlayer ✗ · Permute 4 ✗ · Keka ✓ · Eagle ✓ · Capture One ✗ |
 | 系统 | Windows 11 24H2 ✗ · Windows 10 22H2 ✗ |
 
 ## 五、周复盘回写（每周日）
