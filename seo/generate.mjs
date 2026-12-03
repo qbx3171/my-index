@@ -164,6 +164,9 @@ const tutorials = applyFixups(await sb("tutorials?select=*&limit=500"));
 // （6058916d / c298b689 的存储层数据已于 2026-11-03 经服务端探测确认干净，
 //   残留 FFD 纯属传输噪声，母本用于中和传输层损坏，不是源数据损坏。）
 const DATA_MASTERS = [
+  // PDF-XChange Editor 教程（2026-12-03 新增）：长中文正文传输易损坏，母本兜底
+  { table: "tutorials", id: "36b09a7a-c9ab-42ea-8db0-e110061ee892", field: "content", file: "content-master-36b09a7a.txt" },
+  { table: "tutorials", id: "36b09a7a-c9ab-42ea-8db0-e110061ee892", field: "summary", file: "summary-master-36b09a7a.txt" },
   // VMware Fusion 教程（2026-12-02 新增）：长中文正文传输易损坏，母本兜底
   { table: "tutorials", id: "07b5461c-4638-4137-aebf-916548c539f9", field: "content", file: "content-master-07b5461c.txt" },
   { table: "tutorials", id: "07b5461c-4638-4137-aebf-916548c539f9", field: "summary", file: "summary-master-07b5461c.txt" },

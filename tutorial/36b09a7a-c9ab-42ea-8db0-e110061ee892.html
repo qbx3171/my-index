@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<script>if(location.protocol==="http:"&&/(^|\.)lezhesoft\.cn$/.test(location.hostname))location.replace("https://"+location.host+location.pathname+location.search+location.hash);</script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="applicable-device" content="pc,mobile">
+<title>PDF-XChange Editor使用教程：PDF编辑与常见坑_乐哲软件教程</title>
+<meta name="description" content="PDF-XChange Editor 是 Windows 平台上以打开速度快、体积小巧著称的 PDF 编辑工具。本文讲解从官网下载安装到改字、批注、页面管理的完整操作流程，并整理免费版与 Plus 版的功能边界、扫描件改字、导出水印等常见坑，帮你按需选择不花冤枉钱">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<link rel="canonical" href="https://www.lezhesoft.cn/tutorial/36b09a7a-c9ab-42ea-8db0-e110061ee892.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="乐哲软件">
+<meta property="og:title" content="PDF-XChange Editor使用教程：PDF编辑与常见坑_乐哲软件教程">
+<meta property="og:description" content="PDF-XChange Editor 是 Windows 平台上以打开速度快、体积小巧著称的 PDF 编辑工具。本文讲解从官网下载安装到改字、批注、页面管理的完整操作流程，并整理免费版与 Plus 版的功能边界、扫描件改字、导出水印等常见坑，帮你按需选择不花冤枉钱">
+<meta property="og:url" content="https://www.lezhesoft.cn/tutorial/36b09a7a-c9ab-42ea-8db0-e110061ee892.html">
+
+<meta property="og:image" content="https://www.lezhesoft.cn/tutorial/cover/36b09a7a-c9ab-42ea-8db0-e110061ee892.png"><script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"PDF-XChange Editor使用教程：PDF编辑与常见坑","image":"https://www.lezhesoft.cn/tutorial/cover/36b09a7a-c9ab-42ea-8db0-e110061ee892.png","datePublished":"2026-12-03T03:49:38.916129+00:00","dateModified":"2026-12-03T03:49:38.916129+00:00","author":{"@type":"Organization","name":"乐哲软件","url":"https://www.lezhesoft.cn/"},"publisher":{"@type":"Organization","name":"乐哲软件","url":"https://www.lezhesoft.cn/"}}</script>
+<style>
+body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;margin:0;color:#1a1a1a;line-height:1.8}
+/* 内页导航（与首页方案B胶囊导航同款视觉） */
+header{position:sticky;top:0;z-index:90;background:rgba(255,255,255,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid #e8edf4;padding:10px 20px}
+.hd-in{max-width:1200px;margin:0 auto;display:flex;align-items:center;gap:14px}
+.hd-logo{display:flex;align-items:center;gap:8px;text-decoration:none;flex:0 0 auto}
+.hd-mark{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#0077ff,#6c5ce7);color:#fff;font-weight:800;display:inline-flex;align-items:center;justify-content:center;font-size:15px}
+.hd-brand{font-weight:800;font-size:1.02rem;color:#1c2333}
+.nav-links{display:flex;align-items:center;gap:2px;list-style:none;background:#f2f5fa;border:1px solid #e5eaf2;border-radius:50px;padding:3px;margin:0 auto}
+.nav-links a{font-size:.86rem;font-weight:500;color:#41506b;text-decoration:none;padding:7px 15px;border-radius:50px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;transition:.15s}
+.nav-links a:hover{color:#1c2333;background:#fff}
+.nav-links a.active{background:#fff;color:#0088ff;font-weight:700;box-shadow:0 2px 8px rgba(15,26,46,.10)}
+.nav-links a.nav-ai{color:#41506b;font-weight:700;background-image:linear-gradient(135deg,#0077ff,#6c5ce7);background-repeat:no-repeat;background-size:0% 100%;background-position:left center;transition:background-size .3s,color .3s}
+.nav-links a.nav-ai:hover{background-size:100% 100%;color:#fff}
+.nav-links a.nav-ai.active{background-size:100% 100%;color:#fff}
+.hd-search{margin:0 0 0 auto;display:flex;gap:6px;flex:0 0 auto}
+.hd-search input{width:150px;padding:7px 11px;border:1px solid #e5eaf2;border-radius:8px;font-size:14px;outline:none;font-family:inherit;background:#f7f9fc;color:#1a1a1a}
+.hd-search input:focus{border-color:#0077ff;background:#fff}
+.hd-search button{padding:7px 13px;border:0;border-radius:8px;background:linear-gradient(135deg,#0077ff,#6c5ce7);color:#fff;font-size:14px;cursor:pointer;font-family:inherit}
+/* 中屏：搜索收紧 */
+@media(max-width:1000px){.hd-search input{width:110px}.nav-links a{padding:6px 11px;font-size:.8rem}}
+/* 移动端：导航条变全宽横向滑动，搜索隐藏（进入搜索页用） */
+@media(max-width:768px){
+.hd-in{flex-wrap:wrap;gap:10px}
+.hd-search{display:none}
+.nav-links{order:3;width:100%;overflow-x:auto;scrollbar-width:none;border-radius:12px;padding:3px;margin:0;-webkit-overflow-scrolling:touch}
+.nav-links::-webkit-scrollbar{display:none}
+.nav-links a{padding:7px 13px;font-size:.82rem}
+}
+@media(max-width:380px){.hd-brand{font-size:.92rem}.hd-mark{width:26px;height:26px;font-size:13px}}
+main{max-width:760px;margin:0 auto;padding:24px 20px}
+.meta{color:#666;font-size:14px;margin:6px 0 18px}.meta span{margin-right:14px}
+.btn{display:inline-block;background:#0077ff;color:#fff;padding:11px 28px;border-radius:8px;text-decoration:none;font-size:16px;margin:10px 0}
+.rel{margin-top:36px;border-top:1px solid #eee;padding-top:18px}
+.cta{margin-top:26px;padding:13px 16px;background:#f0f6ff;border:1px solid #d8e6ff;border-radius:9px;font-size:14px;line-height:1.9;color:#333}
+.cta a{color:#0077ff;text-decoration:none;font-weight:500}
+.rel a{display:inline-block;margin:0 10px 10px 0;color:#0077ff;text-decoration:none}
+article img{max-width:100%}
+footer{max-width:760px;margin:0 auto;padding:20px;color:#888;font-size:13px}
+footer a{color:#888}
+nav.crumb{font-size:13px;color:#999;margin-bottom:12px}nav.crumb a{color:#999;text-decoration:none}
+h1{font-size:24px;margin:8px 0}
+</style>
+</head>
+<body>
+<header>
+<div class="hd-in">
+<a class="hd-logo" href="https://www.lezhesoft.cn/"><span class="hd-mark">乐</span><span class="hd-brand">乐哲软件</span></a>
+<ul class="nav-links">
+<li><a href="https://www.lezhesoft.cn/">首页</a></li>
+<li><a href="https://www.lezhesoft.cn/all.html">软件库</a></li>
+<li><a href="https://www.lezhesoft.cn/ai/index.html" class="nav-ai">AI工具集</a></li>
+<li><a href="https://www.lezhesoft.cn/sitemap.html">搜索</a></li>
+</ul>
+<form class="hd-search" action="https://www.lezhesoft.cn/sitemap.html" method="get" role="search"><input type="search" name="q" placeholder="搜索软件" aria-label="搜索软件" autocomplete="off"><button type="submit">搜索</button></form>
+</div>
+<script>(function(){var p=location.pathname;document.querySelectorAll(".nav-links a").forEach(function(a){var h=a.pathname||a.getAttribute("href")||"";if(h.indexOf("/ai/")===0&&p.indexOf("/ai/")===0)a.classList.add("active");else if(h.indexOf("/all.html")===0&&(p.indexOf("/soft/")===0||p.indexOf("/cat/")===0))a.classList.add("active");else if((h==="/"||h==="/index.html")&&(p==="/"||p==="/index.html"))a.classList.add("active");});var f=document.querySelector(".hd-search input");if(f&&f.value===""){var q=new URLSearchParams(location.search).get("q");if(q)f.value=q;}})();</script>
+</header>
+<main>
+<nav class="crumb"><a href="https://www.lezhesoft.cn/">首页</a> / 实用工具教程</nav>
+<h1>PDF-XChange Editor使用教程：PDF编辑与常见坑</h1>
+<div class="meta"><span>发布：2026-12-03</span><span>分类：<a href="https://www.lezhesoft.cn/cat/shiyong-gongju.html">实用工具</a></span></div>
+<img src="https://www.lezhesoft.cn/tutorial/cover/36b09a7a-c9ab-42ea-8db0-e110061ee892.png" alt="PDF-XChange Editor使用教程：PDF编辑与常见坑封面图" width="1200" height="630" loading="eager" style="width:100%;max-width:760px;height:auto;border-radius:10px;margin:14px 0;box-shadow:0 2px 10px rgba(0,0,0,.08)">
+<article><h2>一、软件简介与适用场景</h2>
+<p>PDF-XChange Editor 是 Tracker Software 旗下的 PDF 编辑工具，当前主版本为 11.x，支持 Windows 10 及以上系统。它的特点是打开速度快、安装体积小巧、功能覆盖面广，官网明确说明约 70% 的功能无需授权即可使用，是「只想改几处 PDF 文字」场景下性价比很高的选择。适用场景包括：修改合同或通知里的错字、填写 PDF 表单、加批注和图章、调整页面顺序，以及给扫描件做文字识别（OCR）。11.0 版本还新增了 AI 助手（分析文档内容用，需要自备 OpenAI、Anthropic 或 Google 的 API Key 才会启用）、FreeSign 快捷签名工具和云端存储文件搜索等能力。</p>
+<p>需要注意产品分两个授权档位：普通版 PDF-XChange Editor 和增强版 Editor Plus。Plus 版在普通版之上增加了增强 OCR 引擎、可填写表单的创建与编辑、文档比较（对比两份 PDF 的插入、删除与样式差异）、动态 JavaScript 图章、自动表单识别等功能。日常阅读、改字、批注用普通版就够了；经常处理扫描件、制作表单或核对合同版本的用户再考虑 Plus。</p>
+<h2>二、安装步骤</h2>
+<p>到官网下载安装包，官方提供 EXE 安装版、MSI 企业部署包和便携版（另有不含 OCR 组件的精简便携版），32 位与 64 位分开提供，按自己系统位数选择即可。安装过程与常规 Windows 软件一致，建议只从官网获取安装包，第三方下载站的安装包可能捆绑其他软件。首次启动后界面是英文，可在菜单 Edit → Preferences → Language 中切换为简体中文，重启界面即生效。</p>
+<p>授权模式为一次性买断（永久许可），未购买时软件以免费模式运行：免费范围内的功能正常可用且输出无水印；一旦用到授权功能，导出的文件会自动加上「Created with PDF-XChange Editor」水印，这是判断「当前操作是否免费」最直接的信号。</p>
+<h2>三、核心功能操作要点</h2>
+<p>改字：在工具栏选择「编辑内容」（Edit Content）工具，程序会把页面按文本块划分，双击目标文本块即可进入编辑状态，直接修改文字并保留原字体样式。注意这一功能只对文字型 PDF 有效——如果你双击后选不中文字，多半这份文件是扫描件，页面本质上是图片。</p>
+<p>批注与填表：顶部「批注」分类下有高亮、下划线、便签、图章、绘图等工具，适合校稿和协作场景；可填写表单直接点击字段输入即可，勾选框和下拉菜单都是原生交互。页面管理：左侧缩略图面板支持拖拽调整页序，右键可插入、删除、旋转、提取页面，多文件合并也从这里入手。</p>
+<p>文档瘦身：处理完的 PDF 体积偏大时，用文件 → 另存为优化的 PDF（Save as Optimized），可压缩内嵌图片、扁平化表单字段和批注，几 MB 的扫描件常能压到一半以下。</p>
+<h2>四、常见问题 FAQ</h2>
+<p><strong>问：为什么完全选不中文字、改不了字？</strong> 答：大概率是扫描件（图片型 PDF），需要先做 OCR 把图片转成可搜索文本。增强 OCR 是 Plus 版功能，免费版只带基础 OCR，识别质量一般；高频处理扫描件的用户这是 Plus 最主要的付费理由。</p>
+<p><strong>问：导出的 PDF 上多了水印怎么办？</strong> 答：这是免费模式调用了授权功能的标记。检查刚才用到的工具（如导出 Word、高级 OCR、删除页面等是否属于授权范围），改用免费范围内的方式操作，或购买许可后水印自动消失。</p>
+<p><strong>问：免费版够用吗，什么时候才需要 Plus？</strong> 答：看 PDF、改错字、批注、填表单、调页序这些高频操作免费版都能完成。只有三类需求值得升级：扫描件高质量识别（增强 OCR）、从零制作可填写表单、以及合同版本比对。按需选择即可，不必一步到位。</p></article>
+<div class="cta"><strong>教程里的软件去哪下载？</strong>本站全部软件免费下载，注册登录后即可获取下载地址，完全免费，无需付费开通。<a href="https://www.lezhesoft.cn/">免费注册 →</a></div>
+<div class="rel"><strong>相关软件下载：</strong><br><a href="https://www.lezhesoft.cn/soft/mrlfqk7hcd8o.html">PDF-XChange Editor Plus PDF编辑器</a></div><div class="rel"><strong>相关教程：</strong><br><a href="https://www.lezhesoft.cn/tutorial/7d220255-6d20-4b06-87f2-8a681d817a11.html">Topaz Video AI使用教程：AI视频放大与修复实测</a><a href="https://www.lezhesoft.cn/tutorial/b734102f-efe6-4faa-b199-a590cd7c0e1f.html">GIMP使用教程：从PS迁移必改的5个设置与基础修图流程</a><a href="https://www.lezhesoft.cn/tutorial/0ba942be-19fc-4482-9ad8-d1488b22e315.html">WorkBuddy使用教程：用AI把大纲变成一份可用PPT</a><a href="https://www.lezhesoft.cn/tutorial/6c50345d-1214-4d73-acbc-c665aab664c2.html">Parallels Desktop使用教程：在Mac上装Windows的正确流程</a><a href="https://www.lezhesoft.cn/tutorial/24929da4-ff46-46b3-b05f-11a39f79030d.html">傲梅轻松备份使用教程：系统备份、还原与克隆硬盘入门指南</a><a href="https://www.lezhesoft.cn/tutorial/dae5bb93-7285-45d9-868f-50f1fb3cc259.html">Keka使用教程：Mac解压rar/7z与压缩包密码处理</a></div>
+</main>
+<footer><a href="https://www.lezhesoft.cn/">乐哲软件官网</a> · © 2026 乐哲软件 lezhesoft.cn · <a href="https://www.lezhesoft.cn/ai/index.html">AI 工具</a> · <a href="https://www.lezhesoft.cn/sitemap.html">网站地图</a> · <a href="https://www.lezhesoft.cn/copyright.html">版权声明</a></footer>
+</body></html>
