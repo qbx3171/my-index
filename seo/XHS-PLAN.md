@@ -44,7 +44,14 @@
 | 25 | 2026-12-01 | 二 | CorelDRAW这5个技巧，排版快一半 | 隐藏技巧 | CorelDRAW Graphics Suite | CorelDRAW使用教程：5个提效隐藏技巧与快捷键 | 已写 2026-12-01 · 3c7fd22c |
 | 26 | 2026-12-02 | 三 | Mac装Windows：VMware怎么配 | Mac | VMware Fusion Pro | VMware Fusion使用教程：Mac上跑Windows的配置要点 | 已写 2026-12-02 · 07b5461c |
 | 27 | 2026-12-03 | 四 | PDF改字别乱下软件，先看这几个坑 | 避坑 | PDF-XChange Editor Plus PDF编辑器 | PDF-XChange Editor使用教程：PDF编辑与常见坑 | 已写 2026-12-03 · 36b09a7a |
-| 28 | 2026-12-04 | 五 | Mac转格式，我用了4年的小工具 | 人设 | Permute 4 - Mac图片音视频格式转换工具 | Permute 4使用教程：Mac视频格式转换的批处理流程 | 待写 |
+| 28 | 2026-12-04 | 五 | Mac转格式，我用了4年的小工具 | 人设 | Permute 4 - Mac图片音视频格式转换工具 | Permute 4使用教程：Mac视频格式转换的批处理流程 | 已写 2026-12-07 · 4547f6b9（补跑：12-04~12-06 无运行） |
+| 29 | 2026-12-08 | 二 | Word这5个隐藏操作，办公快一倍 | 隐藏技巧 | 微软Office 2024 | 微软Office 2024使用教程：Word与Excel的5个提效隐藏操作 | 待写 |
+| 30 | 2026-12-09 | 三 | Mac修图，Capture One上手 | Mac向 | Capture One | Capture One使用教程：Mac上导入照片与调色的基础流程 | 待写 |
+| 31 | 2026-12-10 | 四 | C盘清理别乱删，先看这几个 | 避坑 | 净盘CleanPilot - C盘清理工具 | 净盘CleanPilot使用教程：C盘缓存清理与误删避坑 | 待写 |
+| 32 | 2026-12-11 | 五 | Mac窗口乱？我靠它一秒排好 | 人设 | Moom 软件窗口管理 | Moom使用教程：Mac窗口管理与自定义布局快捷键 | 待写 |
+| 33 | 2026-12-12 | 六 | Mac上跑安卓，我试了这几款 | 合集 | MuMuPlayer Pro 网易MuMu安卓模拟器 | MuMuPlayer Pro使用教程：Mac上安卓模拟器的安装与多开 | 待写 |
+| 34 | 2026-12-13 | 日 | 文件找不到？秒搜靠它 | 痛点 | Everything | Everything使用教程：文件名秒搜与搜索语法入门 | 待写 |
+| 35 | 2026-12-14 | 一 | AI修图实测：Luminar Neo | AI实测 | Luminar Neo AI照片编辑 绿色便携版 | Luminar Neo使用教程：AI照片编辑的常用调整流程 | 待写 |
 
 ## 三、7 天方向轮换模板（表用尽时按此续排）
 
@@ -69,7 +76,7 @@
 | 压缩 | Keka ✓ · Bandizip ✓ · 7-Zip ✗ · WinRAR ✗ |
 | 三维 | Autodesk Maya ✗ · Rhino ✗ · Autodesk CAD ✗ · SketchUp ✗ · 3ds Max ✗ · 中望CAD ✗ |
 | AI/开发 | WorkBuddy ✓ · 豆包电脑版 ✓ · JetBrains PyCharm ✗ |
-| Mac 专属 | App Cleaner & Uninstaller ✓ · Parallels Desktop ✓ · VMware Fusion ✓ · MuMuPlayer ✗ · Permute 4 ✗ · Keka ✓ · Eagle ✓ · Capture One ✗ |
+| Mac 专属 | App Cleaner & Uninstaller ✓ · Parallels Desktop ✓ · VMware Fusion ✓ · MuMuPlayer ✗ · Permute 4 ✓ · Keka ✓ · Eagle ✓ · Capture One ✗ |
 | 系统 | Windows 11 24H2 ✗ · Windows 10 22H2 ✗ |
 
 ## 五、周复盘回写（每周日）
@@ -82,3 +89,4 @@
 - 2026-11-20 续排：第 15~21 行（11-21 ~ 11-27）按 7 天方向轮换模板生成，选题软件均经 software 表核实存在（含 Keka 补 11-11 跳过行、Everything 补 11-15 跳过行的同题重排）；Driver Booster 选题用展示覆盖名。
 - 2026-11-26 软件池标记复核：按现状（26 篇教程中 23 篇为软件教程）把已覆盖的 13 款改标 ✓；同日修 seo/tutorial-pick.mjs 未套用展示名覆盖表、导致排期软件误判「不在库」的问题（Driver Booster / Bandizip 同类），覆盖表已抽到 seo/overrides.mjs 与 generate.mjs 共用。
 - 2026-11-27 续排：第 22~28 行（11-28 ~ 12-04）按 7 天方向轮换模板生成，选题软件均经 software 表核实存在（7-Zip / Everything 为补 11-21、11-15/11-22 跳过行的同题重排；Topaz Video AI、CorelDRAW、VMware Fusion、PDF-XChange Editor、Permute 4 为各方向未覆盖款）。同日「是否已有教程」判定改为别名集口径（与页面互链同一套 seo/aliases.mjs），并修掉 `windows` 泛词别名造成的 Parallels 教程页错链。
+- 2026-12-07 续排：第 29~35 行（12-08 ~ 12-14）按 7 天方向轮换模板生成，选题软件均经 software 表核实在库且无教程（微软Office 2024 / Capture One / 净盘CleanPilot / Moom / MuMuPlayer Pro / Everything / Luminar Neo）。12-04 那行（Permute 4）因 12-04~12-06 无运行，于 12-07 补跑并写实际完成日期；新行从下一可执行日 12-08 起排，避免过去日期。

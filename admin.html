@@ -1518,7 +1518,7 @@ async delCm(id){if(!supabaseClient)return {success:false,error:'未初始化'};t
 async fb(f){if(!supabaseClient)return [];f=f||false;var n=Date.now();if(!f&&this._fb&&n-this._fbT<this._ttl)return this._fb;try{var r=await this._t(supabaseClient.from('feedback').select('*').order('created_at',{ascending:false}));if(r.error){this._fbErr=r.error;return this._fb||[];}this._fbErr=null;this._fb=r.data||[];this._fbT=n;return this._fb;}catch(e){return this._fb||[];}},
 async delFb(id){if(!supabaseClient)return {success:false,error:'未初始化'};try{var r=await this._t(supabaseClient.from('feedback').delete().eq('id',id).select('id'));if(r.error)return {success:false,error:r.error.message};if(!r.data||r.data.length===0)return {success:false,error:'删除失败或权限不足'};this._fb=null;return {success:true};}catch(e){return {success:false,error:e.message||'网络异常'};}},
 async updFbStatus(id,status){if(!supabaseClient)return {success:false,error:'未初始化'};try{var r=await this._t(supabaseClient.from('feedback').update({status:status}).eq('id',id).select('id'));if(r.error)return {success:false,error:r.error.message};this._fb=null;return {success:true};}catch(e){return {success:false,error:e.message||'网络异常'};}},
-async sub(f){if(!supabaseClient)return [];f=f||false;var n=Date.now();if(!f&&this._sb&&n-this._sbT<this._ttl)return this._sb;try{var r=await this._t(supabaseClient.from('software_submissions').select('*').order('created_at',{ascending:false}));if(r.error)return this._sb||[];this._sb=r.data||[];this._sbT=n;return this._sb;}catch(e){return this._sb||[];}},
+async sub(f){if(!supabaseClient)return [];f=f||false;var n=Date.now();if(!f&&this._sb&&n-this._sbT<this._ttl)return this._sb;try{var r=await this._t(supabaseClient.from('software_submissions').select('*').order('created_at',{ascending:false}));if(r.error){this._sbErr=r.error;console.error('[DB.sub] 读取提交审核失败:',r.error);return this._sb||[];}this._sbErr=null;this._sb=r.data||[];this._sbT=n;return this._sb;}catch(e){this._sbErr=e;console.error('[DB.sub] 读取提交审核异常:',e);return this._sb||[];}},
 async approve(id,s){
 if(!supabaseClient)throw new Error('未初始化');
 var r1=await this._t(supabaseClient.from('software').insert([s]).select());
@@ -1535,6 +1535,7 @@ else msg+='，已回滚';
 throw new Error(msg);
 }
 this.invalidate();
+bumpDataRev();
 },
 async reject(id){if(!supabaseClient)throw new Error('未初始化');var r=await this._t(supabaseClient.from('software_submissions').update({status:'rejected'}).eq('id',id));if(r.error)throw r.error;this._sb=null;},
 async delSub(id){if(!supabaseClient)throw new Error('未初始化');var r=await this._t(supabaseClient.from('software_submissions').delete().eq('id',id));if(r.error)throw r.error;this._sb=null;},
@@ -1763,6 +1764,7 @@ this.classList.add('active');
 App._editId=null;
 App.setSel([]);
 App._page=1;
+if(this.dataset.tab==='submissions')App._subF='pending';
 App.renderTab(this.dataset.tab);
 });
 });
@@ -2568,8 +2570,10 @@ var seq=this._seq;
 var data=await DB.sub(true);
 if(seq!==this._seq)return;
 this._subs=data;
+// 读取失败时给出明确错误态与重试入口，避免误判为"暂无提交"
+if(DB._sbErr){var em=(DB._sbErr.message||'未知错误');c.innerHTML='<div class="page-sub" style="color:var(--rd);padding:20px 4px;">⚠ 提交数据读取失败：'+escapeHTML(em)+'<br><span style="font-size:.78rem;color:var(--dim);">若为权限问题，请在 Supabase 中确认 software_submissions 表的 anon SELECT 策略；若为网络问题请稍后重试。</span><br><button class="btn btn-sm btn-primary" id="subErrRetry" style="margin-top:12px;">⟳ 重新加载</button></div>';var er=c.querySelector('#subErrRetry');if(er)er.addEventListener('click',function(){DB._sbErr=null;self.renderSubs(c);});return;}
 var f=this._subF;
-var fil=data.filter(function(s){return f==='all'||s.status===f;});
+var fil=data.filter(function(s){var st=s.status||'pending';return f==='all'||st===f||(f==='pending'&&st==='submitted');});
 var total=fil.length;
 var ps=this._ps;
 var tp=Math.ceil(total/ps)||1;
@@ -2623,7 +2627,7 @@ if(sf)sf.addEventListener('change',function(){self._subF=this.value;self._page=1
 var rb=c.querySelector('#subRefreshBtn');
 if(rb)rb.addEventListener('click',function(){DB.sub(true).then(function(d){self._subs=d;self.renderSubs(c);self.refreshSubBadge();toast('已刷新');});});
 c.querySelectorAll('.view-btn').forEach(function(b){b.addEventListener('click',function(){var id=this.dataset.id;var s=self._subs.find(function(x){return x.id===id;});if(s)App.showSubmission(s);});});
-c.querySelectorAll('.approve-btn').forEach(function(b){b.addEventListener('click',async function(){var btn=this;var id=btn.dataset.id;var s=self._subs.find(function(x){return x.id===id;});if(!s)return;if(!(await uiConfirm('确认批准「'+s.name+'」上架？',{title:'批准上架',icon:'✅'})))return;btn.disabled=true;btn.textContent='处理中...';var rawPlat=normalizePlatforms(s.platforms);var soft={name:s.name,category:s.category,version:s.version||'1.0',description:s.description||'',detail:s.detail||'',platforms:rawPlat,download_url:s.download_url||'',icon_url:s.icon_url||'',icon:s.icon||'📦',size:s.size||'—',views:0,downloads:0,recommend:false,date:new Date().toISOString().slice(0,10),created_at:new Date().toISOString()};DB.approve(id,soft).then(function(){toast('✅ 已批准上架');DB.addLog('批准提交','软件: '+s.name);DB.sendNotificationToAll('【新软件上架】'+s.name+' 已经上架，快来看看吧！').catch(function(){});self.renderSubs(c);self.refreshSubBadge();}).catch(function(e){toast('批准失败: '+(e.message||'未知错误'),'error');btn.disabled=false;btn.textContent='✅ 批准';});});});
+c.querySelectorAll('.approve-btn').forEach(function(b){b.addEventListener('click',async function(){var btn=this;var id=btn.dataset.id;var s=self._subs.find(function(x){return x.id===id;});if(!s)return;if(!(await uiConfirm('确认批准「'+s.name+'」上架？',{title:'批准上架',icon:'✅'})))return;btn.disabled=true;btn.textContent='处理中...';var rawPlat=normalizePlatforms(s.platforms);var soft={name:s.name,category:s.category,version:s.version||'1.0',description:s.description||'',detail:s.detail||s.description||'',platforms:rawPlat,screenshots:[],download_url:s.download_url||'',icon_url:s.icon_url||'',icon:s.icon||getIconEmoji(s.category),size:s.size||'—',views:0,downloads:0,recommend:false,date:new Date().toISOString().slice(0,10),created_at:new Date().toISOString()};DB.approve(id,soft).then(function(){toast('✅ 已批准上架');DB.addLog('批准提交','软件: '+s.name);DB.sendNotificationToAll('【新软件上架】'+s.name+' 已经上架，快来看看吧！').catch(function(){});self.renderSubs(c);self.refreshSubBadge();}).catch(function(e){toast('批准失败: '+(e.message||'未知错误'),'error');btn.disabled=false;btn.textContent='✅ 批准';});});});
 c.querySelectorAll('.reject-btn').forEach(function(b){b.addEventListener('click',async function(){var btn=this;var id=btn.dataset.id;if(!(await uiConfirm('确认拒绝该提交？',{title:'拒绝提交',icon:'❌',danger:true,okText:'拒绝'})))return;btn.disabled=true;btn.textContent='处理中...';DB.reject(id).then(function(){toast('已拒绝');self.renderSubs(c);self.refreshSubBadge();}).catch(function(e){toast('拒绝失败: '+(e.message||'未知错误'),'error');btn.disabled=false;btn.textContent='❌ 拒绝';});});});
 c.querySelectorAll('.del-btn').forEach(function(b){b.addEventListener('click',async function(){var btn=this;var id=btn.dataset.id;if(!(await uiConfirm('确定要删除此提交记录吗？',{title:'删除提交',icon:'🗑',danger:true,okText:'删除'})))return;btn.disabled=true;btn.textContent='处理中...';DB.delSub(id).then(function(){toast('已删除');self.renderSubs(c);self.refreshSubBadge();}).catch(function(e){toast('删除失败: '+(e.message||'未知错误'),'error');btn.disabled=false;btn.textContent='删除';});});});
 c.querySelectorAll('.sub-page-btn').forEach(function(b){b.addEventListener('click',function(){var p=this.dataset.page;var t=Math.ceil((self._subs.filter(function(x){return self._subF==='all'||x.status===self._subF;})).length/self._ps)||1;if(p==='prev'){if(self._page>1)self._page--;}else if(p==='next'){if(self._page<t)self._page++;}else self._page=parseInt(p);self.renderSubs(c);});});

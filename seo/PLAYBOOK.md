@@ -135,6 +135,9 @@ sitemap lastmod 覆盖率、robots.txt 的 Sitemap 声明、首页 /cat/ 静态�
 4. 改完跑 `node seo/security-check.mjs`：`tutorials: anon 可写 ⚠` 应变成 `只读 ✓`；再跑一次 B1 写入流程确认服务端写入正常。
 5. 期间**不要**只把策略改成 insert-only：每日任务的封面回写走的是 PATCH，会立刻失败。
 
+**数据侧防御：外部注入的测试/占位行（2026-12-07 新增）**
+2026-12-07 巡检发现 `software` 表被外部进程注入两条测试行（`__TEST_approve__` / `__VERIFY_20261207__C`，category=测试、download_url=example.com，created_at 08:00/08:12），若不过滤会发布假软件页 + 假「测试」分类。anon 对 software 只读（DELETE/PATCH 均 RLS 挡住），无法从库里删。已加两处窄过滤：① `generate.mjs` 读 software 后 `.filter(isJunkSoft)`（name 以 `__` 开头 或 category==='测试'）；② `assets/main.js` 的 `commitSnapshot()` 快照/REST 共用 choke point 同样过滤。判定条件命中数为 0 正常行，无误伤。后续若库里出现新测试行，同一规则自动覆盖；根治需站长在 Supabase 后台删除这些行（anon 无权限）。
+
 ## SEO：品牌词搜「乐哲软件」为什么首页不出现（2026-11-06 排查）
 
 现象：Bing 搜「乐哲软件」，第 1 位是 `/ai/index.html`、第 2 位是 `/cat/shiyong-gongju.html`，**首页 `/` 不进前 10**。

@@ -157,13 +157,20 @@ function applyFixups(rows) {
   return rows;
 }
 
-const softs = applyFixups(await sb("software?select=*&limit=1000"));
+// 数据侧防御（2026-12-07）：拦截外部注入的测试/占位行，避免发布假软件页与假分类。
+// 判定：name 以 __ 开头 或 category 为「测试」。仅跳过渲染，不改数据库（anon 对 software 只读）。
+const isJunkSoft = (s) =>
+  /^__/.test(String(s.name || "").trim()) || String(s.category || "").trim() === "测试";
+const softs = applyFixups(await sb("software?select=*&limit=1000")).filter((s) => !isJunkSoft(s));
 const tutorials = applyFixups(await sb("tutorials?select=*&limit=500"));
 // 母本兜底：长正文/长描述经代理传输损坏位置随机，定点修复覆盖不全。
 // 对配置了母本的记录，若合并后字段仍残留乱码，直接用本地母本整体覆盖。
 // （6058916d / c298b689 的存储层数据已于 2026-11-03 经服务端探测确认干净，
 //   残留 FFD 纯属传输噪声，母本用于中和传输层损坏，不是源数据损坏。）
 const DATA_MASTERS = [
+  // Permute 4 教程（2026-12-07 新增）：长中文正文传输易损坏，母本兜底
+  { table: "tutorials", id: "4547f6b9-2a93-4ebb-b83c-d0656dd65a0a", field: "content", file: "content-master-4547f6b9.txt" },
+  { table: "tutorials", id: "4547f6b9-2a93-4ebb-b83c-d0656dd65a0a", field: "summary", file: "summary-master-4547f6b9.txt" },
   // PDF-XChange Editor 教程（2026-12-03 新增）：长中文正文传输易损坏，母本兜底
   { table: "tutorials", id: "36b09a7a-c9ab-42ea-8db0-e110061ee892", field: "content", file: "content-master-36b09a7a.txt" },
   { table: "tutorials", id: "36b09a7a-c9ab-42ea-8db0-e110061ee892", field: "summary", file: "summary-master-36b09a7a.txt" },

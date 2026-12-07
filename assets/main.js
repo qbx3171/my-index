@@ -228,7 +228,9 @@ if(!s.size)s.size='—';
 }
 /* 归一化 + 落地到 cache 并持久化。快照与 REST 共用，保证两条路径的数据形状完全一致。 */
 function commitSnapshot(d){
-cache.software=Array.isArray(d.software)?d.software:[];
+/* 数据侧防御（2026-12-07）：过滤外部注入的测试/占位行（name 以 __ 开头或 category=测试），快照与 REST 两条路径共用 */
+var _sw=Array.isArray(d.software)?d.software:[];
+cache.software=_sw.filter(function(s){var n=String((s&&s.name)||'').trim(),c=String((s&&s.category)||'').trim();return !/^__/.test(n)&&c!=='测试';});
 cache.software.forEach(normalizeSoft);
 cache.categories=(Array.isArray(d.categories)&&d.categories.length)?d.categories.slice():['设计工具','开发工具','办公软件','媒体工具','实用工具'];
 cache.loaded=true;
@@ -2611,7 +2613,19 @@ var iconUrl=document.getElementById('subIconUrl').value.trim();
 var contact=document.getElementById('subContact').value.trim();
 if(!name||!downloadUrl){toast('软件名称和下载链接为必填','warning');return;}
 var subBtn=this;subBtn.disabled=true;subBtn.textContent='提交中...';
-supabaseClient.from('software_submissions').insert([{name:name,category:category,version:version,description:desc,platforms:platforms,download_url:downloadUrl,icon_url:iconUrl,contact:contact,status:'pending',user_id:currentUser.id}]).then(function(res){
+var payload={name:name,category:category,version:version,description:desc,platforms:platforms,download_url:downloadUrl,icon_url:iconUrl,contact:contact,status:'pending',user_id:currentUser.id};
+var _submitter=(currentUser&&(currentUser.email||currentUser.user_code||currentUser.id))||'';
+function _doSubInsert(){return supabaseClient.from('software_submissions').insert([payload]);}
+_doSubInsert().then(function(res){
+// 兼容历史遗留外键：software_submissions.user_id 外键指向整数 users 表，而登录用户是 auth UUID，
+// 会触发 23503/22P02。降级为不传 user_id 并把提交人并入联系方式，保证提交一定能入库且可追溯。
+if(res.error&&/foreign key|violates|23503|invalid input syntax for type uuid|22P02/i.test(res.error.message||'')){
+delete payload.user_id;
+payload.contact=(payload.contact?payload.contact+' · ':'')+'提交人:'+_submitter;
+return _doSubInsert();
+}
+return res;
+}).then(function(res){
 subBtn.disabled=false;subBtn.textContent='提交软件';
 if(res.error){toast('提交失败：'+friendlyError(res.error),'error');return;}
 toast('提交成功！等待审核','success');
@@ -2623,7 +2637,7 @@ document.getElementById('subPlatforms').value='';
 document.getElementById('subDownloadUrl').value='';
 document.getElementById('subIconUrl').value='';
 document.getElementById('subContact').value='';
-});
+}).catch(function(e){subBtn.disabled=false;subBtn.textContent='提交软件';toast('提交失败：'+friendlyError(e),'error');});
 });
 document.addEventListener('click',function(e){var searchWrapper=document.querySelector('.search-wrapper');if(!searchWrapper)return;if(!searchWrapper.contains(e.target))closeSearchSuggestions();});
 },
@@ -3071,7 +3085,7 @@ function hideLoginError(){var el=document.getElementById('loginError');if(el)el.
 function hideRegisterError(){var el=document.getElementById('registerError');if(el)el.style.display='none';}
 function validateEmail(email){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);}
 function validatePasswordStrength(pw){if(pw.length<8)return '密码至少8位';if(!/[a-z]/.test(pw))return '密码需包含小写字母';if(!/[A-Z]/.test(pw))return '密码需包含大写字母';if(!/\d/.test(pw))return '密码需包含数字';return null;}
-function friendlyError(err){if(!err)return '操作失败，请稍后重试';var msg=(err.message||err.error_description||String(err)).toLowerCase();var status=err.status||err.statusCode;if(status===429||/rate limit|too many|overloaded/i.test(msg))return '操作过于频繁，请稍后再试';if(status===408||/timeout|timed out|network|fetch failed|failed to fetch|load failed/i.test(msg))return '网络连接超时，请检查网络后重试';if(/invalid login credentials|invalid credentials/i.test(msg))return '邮箱或密码错误';if(/email not confirmed|email_confirm/i.test(msg))return '邮箱尚未验证，请先查收验证邮件';if(/user already registered|already registered/i.test(msg))return '该邮箱已注册，请直接登录';if(/invalid token|otp expired|token expired|verification code/i.test(msg))return '验证码错误或已过期，请重新获取';if(/weak password/i.test(msg))return '密码强度不足，请使用更复杂的密码';if(/email/i.test(msg)&&/invalid/i.test(msg))return '邮箱格式不正确';if(/auth/i.test(msg)&&/session/i.test(msg))return '登录状态已过期，请重新登录';if(/permission/i.test(msg)||/not authorized/i.test(msg))return '没有权限执行此操作';if(/connection|network|cors|failed to fetch/i.test(msg))return '网络连接失败，请检查网络后重试';return '操作失败，请稍后重试';}
+function friendlyError(err){if(!err)return '操作失败，请稍后重试';var msg=(err.message||err.error_description||String(err)).toLowerCase();var status=err.status||err.statusCode;if(status===429||/rate limit|too many|overloaded/i.test(msg))return '操作过于频繁，请稍后再试';if(status===408||/timeout|timed out|network|fetch failed|failed to fetch|load failed/i.test(msg))return '网络连接超时，请检查网络后重试';if(/invalid login credentials|invalid credentials/i.test(msg))return '邮箱或密码错误';if(/email not confirmed|email_confirm/i.test(msg))return '邮箱尚未验证，请先查收验证邮件';if(/user already registered|already registered/i.test(msg))return '该邮箱已注册，请直接登录';if(/invalid token|otp expired|token expired|verification code/i.test(msg))return '验证码错误或已过期，请重新获取';if(/weak password/i.test(msg))return '密码强度不足，请使用更复杂的密码';if(/email/i.test(msg)&&/invalid/i.test(msg))return '邮箱格式不正确';if(/auth/i.test(msg)&&/session/i.test(msg))return '登录状态已过期，请重新登录';if(/permission/i.test(msg)||/not authorized/i.test(msg))return '没有权限执行此操作';if(/foreign key|violates foreign|23503/i.test(msg))return '提交信息未通过校验（账号数据不匹配），请退出后重新登录再试';if(/23505|unique constraint|duplicate key/i.test(msg))return '重复提交，请勿重复操作';if(/42703|column .* does not exist|undefined column/i.test(msg))return '系统字段配置异常，请联系管理员';if(/connection|network|cors|failed to fetch/i.test(msg))return '网络连接失败，请检查网络后重试';return '操作失败，请稍后重试';}
 function passwordScore(pw){if(!pw)return 0;var s=0;if(pw.length>=8)s++;if(pw.length>=12)s++;if(/[a-z]/.test(pw)&&/[A-Z]/.test(pw))s++;if(/\d/.test(pw))s++;if(/[^a-zA-Z0-9]/.test(pw))s++;return s;}
 function renderStrengthBar(inputId,barId,labelId){var input=document.getElementById(inputId);if(!input)return;input.addEventListener('input',function(){var pw=this.value;var bar=document.getElementById(barId);var label=document.getElementById(labelId);if(!bar||!label)return;var score=passwordScore(pw);var labels=['','弱','一般','较强','强','强'];var colors=['','#e74c3c','#f39c12','#3498db','#2ecc71','#2ecc71'];if(!pw){bar.style.display='none';label.textContent='';return;}bar.style.display='flex';var segments=bar.querySelectorAll('.strength-seg');for(var i=0;i<segments.length;i++){segments[i].style.background=i<score?colors[score]:'var(--border-glow)';}label.textContent=labels[score]||'';label.style.color=colors[score]||'';});}
 function setResetLoading(loading){var btn=document.getElementById('resetPasswordBtn');var text=document.getElementById('resetBtnText');var spinner=document.getElementById('resetSpinner');if(!btn)return;btn.disabled=loading;if(loading){text.textContent='发送中...';spinner.style.display='inline';}else{text.textContent='发送重置邮件';spinner.style.display='none';}}
