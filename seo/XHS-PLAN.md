@@ -45,7 +45,7 @@
 | 26 | 2026-12-02 | 三 | Mac装Windows：VMware怎么配 | Mac | VMware Fusion Pro | VMware Fusion使用教程：Mac上跑Windows的配置要点 | 已写 2026-12-02 · 07b5461c |
 | 27 | 2026-12-03 | 四 | PDF改字别乱下软件，先看这几个坑 | 避坑 | PDF-XChange Editor Plus PDF编辑器 | PDF-XChange Editor使用教程：PDF编辑与常见坑 | 已写 2026-12-03 · 36b09a7a |
 | 28 | 2026-12-04 | 五 | Mac转格式，我用了4年的小工具 | 人设 | Permute 4 - Mac图片音视频格式转换工具 | Permute 4使用教程：Mac视频格式转换的批处理流程 | 已写 2026-12-07 · 4547f6b9（补跑：12-04~12-06 无运行） |
-| 29 | 2026-12-08 | 二 | Word这5个隐藏操作，办公快一倍 | 隐藏技巧 | 微软Office 2024 | 微软Office 2024使用教程：Word与Excel的5个提效隐藏操作 | 待写 |
+| 29 | 2026-12-08 | 二 | Word这5个隐藏操作，办公快一倍 | 隐藏技巧 | 微软Office 2024 | 微软Office 2024使用教程：Word与Excel的5个提效隐藏操作 | 已写 2026-12-08 · 0cdba9ae |
 | 30 | 2026-12-09 | 三 | Mac修图，Capture One上手 | Mac向 | Capture One | Capture One使用教程：Mac上导入照片与调色的基础流程 | 待写 |
 | 31 | 2026-12-10 | 四 | C盘清理别乱删，先看这几个 | 避坑 | 净盘CleanPilot - C盘清理工具 | 净盘CleanPilot使用教程：C盘缓存清理与误删避坑 | 待写 |
 | 32 | 2026-12-11 | 五 | Mac窗口乱？我靠它一秒排好 | 人设 | Moom 软件窗口管理 | Moom使用教程：Mac窗口管理与自定义布局快捷键 | 待写 |

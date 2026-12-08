@@ -168,6 +168,9 @@ const tutorials = applyFixups(await sb("tutorials?select=*&limit=500"));
 // （6058916d / c298b689 的存储层数据已于 2026-11-03 经服务端探测确认干净，
 //   残留 FFD 纯属传输噪声，母本用于中和传输层损坏，不是源数据损坏。）
 const DATA_MASTERS = [
+  // 微软Office 2024 教程（2026-12-08 新增）：长中文正文传输易损坏，母本兜底
+  { table: "tutorials", id: "0cdba9ae-6d22-4b65-91c6-a7abaf77063c", field: "content", file: "content-master-0cdba9ae.txt" },
+  { table: "tutorials", id: "0cdba9ae-6d22-4b65-91c6-a7abaf77063c", field: "summary", file: "summary-master-0cdba9ae.txt" },
   // Permute 4 教程（2026-12-07 新增）：长中文正文传输易损坏，母本兜底
   { table: "tutorials", id: "4547f6b9-2a93-4ebb-b83c-d0656dd65a0a", field: "content", file: "content-master-4547f6b9.txt" },
   { table: "tutorials", id: "4547f6b9-2a93-4ebb-b83c-d0656dd65a0a", field: "summary", file: "summary-master-4547f6b9.txt" },

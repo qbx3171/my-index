@@ -49,6 +49,19 @@ export function aliasesOf(name) {
   }
   const cn = key.match(/^[\u4e00-\u9fa5]{3,}/);
   if (cn && cn[0] !== key) out.push({ a: cn[0], full: false });
+  // 2026-12-08：「短中文前缀 + 拉丁品牌 + 版本号 + 长中文后缀」（微软Office 2024 26年9月授权版）
+  // 三类规则全落空：开头不是拉丁（第 2 条失效）、中文前缀只有 2 字（第 5 条要求 ≥3）、
+  // head 切拉丁前缀得到空串（第 6 条失效）→ 只剩完整名一个别名，教程标题写「微软Office 2024」永远匹配不上，
+  // 新教程一上线就与软件页双向缺链。补「中文前缀 + 拉丁品牌词 + 紧邻的 4 位年份」组合别名；
+  // 年份必须不被汉字紧邻（避免把「2024 26年9月」里的 26 吃进来）。实测全站影响面 = 精确新增 1 对，零误配。
+  const cnLat = String(name || "").match(/^([\u4e00-\u9fa5]{1,4})([A-Za-z][A-Za-z0-9.+#&_-]*)/);
+  if (cnLat) {
+    let combo = cnLat[1] + cnLat[2];
+    const yr = String(name || "").slice(cnLat[0].length).match(/^\s+((?:19|20)\d{2})(?![\u4e00-\u9fa5])/);
+    if (yr) combo += yr[1];
+    combo = norm(combo);
+    if (combo.length >= 6 && combo !== key && !out.some((x) => x.a === combo)) out.push({ a: combo, full: false });
+  }
   // 2026-11-12：norm() 去空格会把相邻拉丁词粘成一整段。软件名里拉丁词重复出现时
   // （「Geek Uninstaller Geek卸载工具」→ geekuninstallergeek），与教程标题里的
   // 「Geek Uninstaller」永远匹配不上。改按原串（中文之前的拉丁前缀）取前两个词作别名，
