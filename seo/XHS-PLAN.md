@@ -46,7 +46,7 @@
 | 27 | 2026-12-03 | 四 | PDF改字别乱下软件，先看这几个坑 | 避坑 | PDF-XChange Editor Plus PDF编辑器 | PDF-XChange Editor使用教程：PDF编辑与常见坑 | 已写 2026-12-03 · 36b09a7a |
 | 28 | 2026-12-04 | 五 | Mac转格式，我用了4年的小工具 | 人设 | Permute 4 - Mac图片音视频格式转换工具 | Permute 4使用教程：Mac视频格式转换的批处理流程 | 已写 2026-12-07 · 4547f6b9（补跑：12-04~12-06 无运行） |
 | 29 | 2026-12-08 | 二 | Word这5个隐藏操作，办公快一倍 | 隐藏技巧 | 微软Office 2024 | 微软Office 2024使用教程：Word与Excel的5个提效隐藏操作 | 已写 2026-12-08 · 0cdba9ae |
-| 30 | 2026-12-09 | 三 | Mac修图，Capture One上手 | Mac向 | Capture One | Capture One使用教程：Mac上导入照片与调色的基础流程 | 待写 |
+| 30 | 2026-12-09 | 三 | Mac修图，Capture One上手 | Mac向 | Capture One | Capture One使用教程：Mac上导入照片与调色的基础流程 | 已写 2026-12-09 · 5fe0ece5 |
 | 31 | 2026-12-10 | 四 | C盘清理别乱删，先看这几个 | 避坑 | 净盘CleanPilot - C盘清理工具 | 净盘CleanPilot使用教程：C盘缓存清理与误删避坑 | 待写 |
 | 32 | 2026-12-11 | 五 | Mac窗口乱？我靠它一秒排好 | 人设 | Moom 软件窗口管理 | Moom使用教程：Mac窗口管理与自定义布局快捷键 | 待写 |
 | 33 | 2026-12-12 | 六 | Mac上跑安卓，我试了这几款 | 合集 | MuMuPlayer Pro 网易MuMu安卓模拟器 | MuMuPlayer Pro使用教程：Mac上安卓模拟器的安装与多开 | 待写 |
@@ -69,14 +69,14 @@
 
 | 方向 | 可用软件（✓已有教程 / ✗尚无） |
 |---|---|
-| 修图/图像 | GIMP ✓ · Photon Studio ✓ · Eagle ✓ · Capture One ✗ · CorelDRAW ✓ · Figma EX ✗ · Sketch ✗ · Adobe Illustrator ✓ · Adobe Photoshop ✓（入门）· 2345看图王 ✓ |
+| 修图/图像 | GIMP ✓ · Photon Studio ✓ · Eagle ✓ · Capture One ✓ · CorelDRAW ✓ · Figma EX ✗ · Sketch ✗ · Adobe Illustrator ✓ · Adobe Photoshop ✓（入门）· 2345看图王 ✓ |
 | 办公 | WPS ✓ · 微软Office 2021 ✗ · XMind ✓ · PDF-XChange Editor ✓ · 微软Office 2024 ✗ |
 | 媒体/剪辑 | DaVinci Resolve ✗ · 万兴优转 ✗ · Wondershare Filmora ✗ · Permute 4（Mac）✗ · PotPlayer ✓ · Topaz Video AI ✗ |
 | 实用/清理 | Everything ✗ · Geek Uninstaller ✓ · Driver Booster ✓ · PDF-XChange ✓ · Total Uninstall ✓ · CleanMyMac ✓ · AdGuard ✓ · AnyDesk ✓ · 傲梅轻松备份 ✓ |
 | 压缩 | Keka ✓ · Bandizip ✓ · 7-Zip ✗ · WinRAR ✗ |
 | 三维 | Autodesk Maya ✗ · Rhino ✗ · Autodesk CAD ✗ · SketchUp ✗ · 3ds Max ✗ · 中望CAD ✗ |
 | AI/开发 | WorkBuddy ✓ · 豆包电脑版 ✓ · JetBrains PyCharm ✗ |
-| Mac 专属 | App Cleaner & Uninstaller ✓ · Parallels Desktop ✓ · VMware Fusion ✓ · MuMuPlayer ✗ · Permute 4 ✓ · Keka ✓ · Eagle ✓ · Capture One ✗ |
+| Mac 专属 | App Cleaner & Uninstaller ✓ · Parallels Desktop ✓ · VMware Fusion ✓ · MuMuPlayer ✗ · Permute 4 ✓ · Keka ✓ · Eagle ✓ · Capture One ✓ |
 | 系统 | Windows 11 24H2 ✗ · Windows 10 22H2 ✗ |
 
 ## 五、周复盘回写（每周日）
