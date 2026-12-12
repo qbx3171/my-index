@@ -2619,7 +2619,33 @@ supabaseClient.from('questions').update({answers_count:count}).eq('id',qid).then
 });
 });
 });
-document.getElementById('openSubmitSoftwareBtn').addEventListener('click',function(){if(!requireAuth())return;document.getElementById('submitSoftwareModal').classList.add('open');});
+/* 开发者入驻「分类」下拉框同步：始终以站点当前类目（DB.getCategories()）为准重建，
+   分组沿用侧边栏 GROUP_CONFIG；这样后台新增类目重新生成后无需改代码即自动同步。
+   懒加载失败时保留 HTML 里的静态 14 类目兜底，绝不留空。 */
+function syncSubmitCategories(){
+try{
+var sel=document.getElementById('subCategory');if(!sel)return;
+var cats=[];try{cats=(typeof DB!=='undefined'&&DB.getCategories)?DB.getCategories():[];}catch(e){}
+if(!Array.isArray(cats)||!cats.length)return; // 数据未就绪：保留静态兜底
+var groupMap={};var order=[];
+if(typeof GROUP_CONFIG!=='undefined'&&GROUP_CONFIG.groups){
+GROUP_CONFIG.groups.forEach(function(g){order.push({id:g.id,name:g.name});(g.cats||[]).forEach(function(c){groupMap[c]=g.id;});});
+}
+var grouped={};var seen={};
+cats.forEach(function(c){c=String(c||'').trim();if(!c||seen[c])return;seen[c]=1;var g=groupMap[c]||'other';if(!grouped[g])grouped[g]=[];grouped[g].push(c);});
+var orderIds=order.map(function(o){return o.id;});if(grouped['other'])orderIds.push('other');
+var html='';
+orderIds.forEach(function(gid){
+var list=grouped[gid];if(!list||!list.length)return;
+var gname='其他分类';for(var i=0;i<order.length;i++){if(order[i].id===gid){gname=order[i].name;break;}}
+html+='<optgroup label="'+escapeHTML(gname)+'">';
+list.forEach(function(c){html+='<option value="'+escapeAttr(c)+'">'+escapeHTML(c)+'</option>';});
+html+='</optgroup>';
+});
+if(html)sel.innerHTML=html;
+}catch(e){}
+}
+document.getElementById('openSubmitSoftwareBtn').addEventListener('click',function(){if(!requireAuth())return;syncSubmitCategories();document.getElementById('submitSoftwareModal').classList.add('open');});
 document.getElementById('submitSoftwareModalClose').addEventListener('click',function(){document.getElementById('submitSoftwareModal').classList.remove('open');});
 document.getElementById('subCancel').addEventListener('click',function(){document.getElementById('submitSoftwareModal').classList.remove('open');});
 document.getElementById('subSubmit').addEventListener('click',function(){
