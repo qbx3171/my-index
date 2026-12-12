@@ -981,6 +981,7 @@ body{height:100vh;height:100dvh;}
 <div class="nav-item" data-tab="feedback"><span class="icon">📮</span><span>反馈管理</span><span class="nav-badge hidden" id="feedbackBadge">0</span></div>
 <div class="nav-item" data-tab="qa"><span class="icon">❓</span><span>问答管理</span></div>
 <div class="nav-item" data-tab="categories"><span class="icon">⌗</span><span>分类管理</span></div> <div class="nav-item" data-tab="ai"><span class="icon">🤖</span><span>AI工具集</span></div>
+<div class="nav-item" data-tab="friends"><span class="icon">🔗</span><span>友链管理</span></div>
 <div class="nav-item" data-tab="add"><span class="icon">⊕</span><span>上传软件</span></div>
 <div class="nav-item" data-tab="users"><span class="icon">👤</span><span>用户管理</span></div>
 <div class="nav-item" data-tab="sub-accounts" id="navSubAccounts"><span class="icon">🛡</span><span>子账号</span></div>
@@ -1173,7 +1174,7 @@ setTimeout(wait,250);
 }
 window.initQuillEditor=initQuillEditor;
 var isSubAccount=false,subPermissions=[];
-var RESERVED_TABS=['users','settings','sub-accounts'];
+var RESERVED_TABS=['users','settings','sub-accounts','friends'];
 var ALL_TABS=[
 {id:'dashboard',label:'仪表盘',icon:'◈'},
 {id:'software',label:'软件管理',icon:'⊞'},
@@ -1184,6 +1185,7 @@ var ALL_TABS=[
 {id:'feedback',label:'反馈管理',icon:'📮'},
 {id:'qa',label:'问答管理',icon:'❓'},
 {id:'categories',label:'分类管理',icon:'⌗'}, {id:'ai',label:'AI工具集',icon:'🤖'},
+{id:'friends',label:'友链管理',icon:'🔗'},
 {id:'add',label:'上传软件',icon:'⊕'},
 {id:'messages',label:'站内信',icon:'✉'},
 {id:'mall',label:'积分商城',icon:'🎁'},
@@ -1400,7 +1402,7 @@ function bumpDataRev(){
  }
 }
 var DB={
-_sw:null,_swT:0,_ca:null,_caT:0,_tu:null,_tuT:0,_qu:null,_quT:0,_an:null,_anT:0,_cm:null,_cmT:0,_fb:null,_fbT:0,_sb:null,_sbT:0,_pf:null,_pfT:0,_ml:null,_mlT:0,_rd:null,_rdT:0,_mlErr:null,_ttl:120000,
+_sw:null,_swT:0,_ca:null,_caT:0,_tu:null,_tuT:0,_qu:null,_quT:0,_an:null,_anT:0,_cm:null,_cmT:0,_fb:null,_fbT:0,_sb:null,_sbT:0,_pf:null,_pfT:0,_ml:null,_mlT:0,_rd:null,_rdT:0,_fl:null,_flT:0,_flErr:null,_ttl:120000,
 _t:function(p,ms){ms=ms||10000;return new Promise(function(res,rej){var t=setTimeout(function(){rej(new Error('请求超时'));},ms);p.then(function(v){clearTimeout(t);res(v);},function(e){clearTimeout(t);rej(e);});});},
 /* ── 传输治愈（2026-11-06） ───────────────────────────────────────────────────
    CloudBase 代理偶发把多字节汉字截断，解码后变成 U+FFFD 替换符（界面上显示为方框问号），
@@ -1492,6 +1494,11 @@ async delSoftBatch(ids){if(!supabaseClient)throw new Error('客户端未初始�
 async recSoftBatch(ids,rec){if(!supabaseClient)throw new Error('客户端未初始化');if(!ids||ids.length===0)return;var r=await this._t(supabaseClient.from('software').update({recommend:rec}).in('id',ids));if(r.error)throw r.error;this.invalidate();bumpDataRev();},
 async addCat(n){if(!supabaseClient)throw new Error('客户端未初始化');var r=await this._t(supabaseClient.from('categories').insert({name:n}));if(r.error)throw r.error;this._ca=null;bumpDataRev();},
 async delCat(n){if(!supabaseClient)throw new Error('客户端未初始化');var r=await this._t(supabaseClient.from('categories').delete().eq('name',n));if(r.error)throw r.error;this._ca=null;bumpDataRev();},
+/* ── 友情链接（friend_links 表；表未建时优雅返回空，不抛错） ── */
+async friends(f){if(!supabaseClient)return[];f=f||false;var n=Date.now();if(!f&&this._fl&&n-this._flT<this._ttl)return this._fl;try{var r=await this._t(supabaseClient.from('friend_links').select('*').order('sort',{ascending:true}).order('created_at',{ascending:true}));if(r.error){this._flErr=r.error;return this._fl||[];}this._flErr=null;this._fl=r.data||[];this._flT=n;return this._fl;}catch(e){this._flErr=e;return this._fl||[];}},
+async addFriend(o){if(!supabaseClient)throw new Error('客户端未初始化');var r=await this._t(supabaseClient.from('friend_links').insert(o).select());if(r.error)throw r.error;this._fl=null;bumpDataRev();return r.data?r.data[0]:null;},
+async updFriend(id,u){if(!supabaseClient)throw new Error('客户端未初始化');var r=await this._t(supabaseClient.from('friend_links').update(u).eq('id',id).select());if(r.error)throw r.error;this._fl=null;bumpDataRev();return r.data?r.data[0]:null;},
+async delFriend(id){if(!supabaseClient)throw new Error('客户端未初始化');var r=await this._t(supabaseClient.from('friend_links').delete().eq('id',id).select('id'));if(r.error)throw r.error;if(!r.data||!r.data.length)throw new Error('删除失败或权限不足');this._fl=null;bumpDataRev();},
 async renameCat(oldN,newN){
 if(!supabaseClient)throw new Error('客户端未初始化');
 // 先同步软件表，再改分类表；分类表失败时回滚软件，避免出现两边不一致
@@ -2082,7 +2089,7 @@ if(t==='users'){this.renderUsers(m);return;}
 if(t==='messages'){this.renderMessages(m);return;}
 if(t==='mall'){this.renderMall(m);return;}
 if(t==='redeems'){this.renderRedeems(m);return;}
-if(t==='ai'){this.renderAI(m);return;} if(t==='settings'){this.renderSettings(m);return;}
+if(t==='ai'){this.renderAI(m);return;} if(t==='friends'){this.renderFriends(m);return;} if(t==='settings'){this.renderSettings(m);return;}
 if(t==='qa'){this.renderQA(m);return;}
 if(t==='sub-accounts'){this.renderSubAccounts(m);return;}
 },
@@ -2810,6 +2817,86 @@ DB.addLog('重命名分类',old+' → '+nv+'（同步 '+n+' 款软件）');
 toast('✅ 已重命名，'+n+' 款软件同步更新');
 self.renderCats(c);
 }catch(e){toast('重命名失败: '+(e.message||''),'error');btn.disabled=false;btn.textContent='重命名';}
+});});
+},
+/* ── 友链管理（friend_links）───────────────────────────────────────────── */
+renderFriends:async function(c){
+var self=this;
+var list=await DB.friends(true);
+var err=DB._flErr;
+var errMsg=(err&&(err.message||err.details||''))||'';
+var needTable=/PGRST205|does not exist|Could not find the table/i.test(errMsg);
+var h='<h2 class="page-title">🔗 友链管理</h2><p class="page-sub">管理首页页脚的友情链接，保存后前台即时生效</p>';
+if(needTable){
+h+='<div class="card" style="padding:20px;line-height:1.8;"><h3 style="margin-top:0;">⚠️ 需要先创建数据表</h3>';
+h+='<p>检测到 <code>friend_links</code> 表尚未创建。请到 <b>Supabase Dashboard → SQL Editor</b> 粘贴执行仓库中的 <code>seo/friend-links-schema.sql</code>（含建表、权限与 6 条初始友链），执行一次即可。</p>';
+h+='<p style="color:var(--dim);font-size:.82rem;">执行后回到本页点击「刷新」即可开始管理。前台会保留静态友链兜底，建表前不影响线上显示。</p>';
+h+='<button class="btn btn-sm btn-primary" onclick="App.renderTab(\'friends\')">↻ 刷新</button></div>';
+c.innerHTML=h;return;
+}
+h+='<div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;align-items:center;">';
+h+='<input type="text" id="flName" placeholder="显示名称，如 PhotoAgent" style="padding:10px 16px;border-radius:999px;border:1px solid var(--glassBd);background:var(--inp);flex:1;min-width:130px;color:var(--tx);min-height:44px;" />';
+h+='<input type="text" id="flUrl" placeholder="链接 https://example.com/" style="padding:10px 16px;border-radius:999px;border:1px solid var(--glassBd);background:var(--inp);flex:2;min-width:200px;color:var(--tx);min-height:44px;" />';
+h+='<input type="number" id="flSort" placeholder="排序" value="0" style="padding:10px 12px;border-radius:999px;border:1px solid var(--glassBd);background:var(--inp);width:90px;color:var(--tx);min-height:44px;" />';
+h+='<button class="btn btn-sm btn-primary" id="addFlBtn">⊕ 添加友链</button></div>';
+h+='<div class="table-wrap"><table><thead><tr><th>显示名称</th><th>链接</th><th>排序</th><th>状态</th><th style="width:200px;">操作</th></tr></thead><tbody>';
+if(list.length===0)h+='<tr class="empty-row"><td colspan="5">暂无友链，可在上方添加，或先执行建表 SQL 载入初始友链</td></tr>';
+else{
+for(var i=0;i<list.length;i++){
+var f=list[i];
+var url=String(f.url||'');
+var safeUrl=/^https?:\/\//i.test(url)?url:'#';
+h+='<tr><td data-label="显示名称"><strong>'+escapeHTML(f.name)+'</strong></td>';
+h+='<td data-label="链接"><a href="'+escapeAttr(safeUrl)+'" target="_blank" rel="noopener" style="color:var(--cy);word-break:break-all;">'+escapeHTML(url)+'</a></td>';
+h+='<td data-label="排序">'+(f.sort||0)+'</td>';
+h+='<td data-label="状态">'+(f.active?'<span style="color:var(--gr);">启用</span>':'<span style="color:var(--dim);">停用</span>')+'</td>';
+h+='<td data-label="操作"><div class="actions">';
+h+='<button class="edit-btn" data-act="edit" data-id="'+escapeAttr(f.id)+'">编辑</button>';
+h+='<button class="status-btn" data-act="toggle" data-id="'+escapeAttr(f.id)+'" data-active="'+(f.active?'1':'0')+'">'+(f.active?'停用':'启用')+'</button>';
+h+='<button class="del-btn" data-act="del" data-id="'+escapeAttr(f.id)+'">删除</button>';
+h+='</div></td></tr>';
+}
+}
+h+='</tbody></table></div>';
+c.innerHTML=h;
+/* 添加 */
+var addBtn=c.querySelector('#addFlBtn');
+if(addBtn)addBtn.addEventListener('click',async function(){
+var btn=this;btn.disabled=true;
+var name=(c.querySelector('#flName').value||'').trim();
+var url=(c.querySelector('#flUrl').value||'').trim();
+var sort=parseInt(c.querySelector('#flSort').value,10)||0;
+if(!name){toast('请输入显示名称','error');btn.disabled=false;return;}
+if(!/^https?:\/\/[^\s]+$/i.test(url)){toast('链接须以 http:// 或 https:// 开头','error');btn.disabled=false;return;}
+try{await DB.addFriend({name:name,url:url,sort:sort,active:true});DB.addLog('添加友链',name+' → '+url);toast('友链已添加，前台即将生效');self.renderFriends(c);}catch(e){toast('添加失败: '+((e&&e.message)||''),'error');btn.disabled=false;}
+});
+/* 编辑 / 启停 / 删除 */
+c.querySelectorAll('.actions button[data-act]').forEach(function(b){b.addEventListener('click',async function(){
+var btn=this;var act=btn.dataset.act,id=btn.dataset.id;
+var row=list.filter(function(x){return x.id===id;})[0];
+if(!row)return;
+if(act==='edit'){
+btn.disabled=true;btn.textContent='...';
+var nv=await uiPrompt('显示名称：',row.name,{title:'编辑友链',icon:'✎',okText:'保存'});
+if(nv===null||!nv.trim()){btn.disabled=false;btn.textContent='编辑';return;}
+var nu=await uiPrompt('链接地址（http/https）：',row.url,{title:'编辑友链链接',icon:'🔗',okText:'保存'});
+if(nu===null||!/^https?:\/\/[^\s]+$/i.test(nu.trim())){btn.disabled=false;btn.textContent='编辑';if(nu!==null)toast('链接格式不正确','error');return;}
+var ns=await uiPrompt('排序（数字，小的在前）：',String(row.sort||0),{title:'编辑排序',icon:'⇅',okText:'保存'});
+var sortNum=ns===null?(row.sort||0):(parseInt(ns,10)||0);
+try{await DB.updFriend(id,{name:nv.trim(),url:nu.trim(),sort:sortNum});DB.addLog('编辑友链',row.name+' → '+nv.trim());toast('已保存，前台即将生效');self.renderFriends(c);}catch(e){toast('保存失败: '+((e&&e.message)||''),'error');btn.disabled=false;btn.textContent='编辑';}
+return;
+}
+if(act==='toggle'){
+btn.disabled=true;
+var next=!(row.active===true);
+try{await DB.updFriend(id,{active:next});DB.addLog(next?'启用友链':'停用友链',row.name);toast(next?'已启用':'已停用');self.renderFriends(c);}catch(e){toast('操作失败: '+((e&&e.message)||''),'error');btn.disabled=false;}
+return;
+}
+if(act==='del'){
+btn.disabled=true;
+if(!(await uiConfirm('确定删除友链「'+row.name+'」吗？',{title:'删除友链',icon:'🗑',danger:true,okText:'删除'}))){btn.disabled=false;return;}
+try{await DB.delFriend(id);DB.addLog('删除友链',row.name);toast('已删除');self.renderFriends(c);}catch(e){toast('删除失败: '+((e&&e.message)||''),'error');btn.disabled=false;}
+}
 });});
 },
 renderAddForm:async function(c){

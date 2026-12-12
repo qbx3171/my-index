@@ -365,9 +365,31 @@ saveCacheToStorage();
 }catch(e){console.error('更新失败:',e);}
 }
 };
+/* ── 友情链接动态渲染 ──────────────────────────────────────────────────
+   后台「友链管理」改的是 friend_links 表，这里读库覆盖页脚 #friendLinks。
+   * 只在非本地预览且 client 就绪时执行；本地/读不到/表未建一律保留静态 HTML 兜底（SEO 与离线安全）。
+   * 只放行 http(s) 链接，名称/URL 全部转义，杜绝 JS 伪协议与注入。 */
+function renderFriendLinks(){
+var box=document.getElementById('friendLinks');
+if(!box||!supabaseClient||IS_LOCAL_PREVIEW)return;
+try{
+supabaseClient.from('friend_links').select('name,url,sort,active').eq('active',true).order('sort',{ascending:true}).order('created_at',{ascending:true}).then(function(r){
+if(r.error||!Array.isArray(r.data)||!r.data.length)return; // 保留静态兜底
+var rows=r.data.filter(function(f){
+return f&&f.name&&/^https?:\/\/[^\s]+$/i.test(String(f.url||'').trim());
+});
+if(!rows.length)return; // 全被过滤掉也保留兜底
+var html=rows.map(function(f,i){
+return '<a href="'+escapeAttr(String(f.url).trim())+'" target="_blank" rel="noopener">'+escapeHTML(f.name)+'</a>'+(i<rows.length-1?' | ':'');
+}).join('');
+box.innerHTML=html;
+}).catch(function(){});
+}catch(e){}
+}
 /* 后台（admin.html）保存成功后广播 data-rev：已经开着的首页据此静默换数据，不必手动刷新。
    详情浮层打开时不打断，关掉后由 5 分钟轮询补齐。 */
 function applyDataRevUpdate(){
+try{renderFriendLinks();}catch(e){}
 if(document.querySelector('.detail-overlay.open'))return;
 DB.loadAll(true).then(function(){
 try{App.refreshAll();}catch(e){console.warn('[DB] 刷新视图失败：',e&&e.message);}
@@ -386,6 +408,7 @@ toast('正在重新加载数据...','success');
 DB.loadAll(true).then(function(){window._lezheLoadFailed=false;App.refreshAll();toast('加载完成','success');}).catch(function(){toast('加载失败，请稍后再试','error');});
 }
 window.addEventListener('supabase:ready',function(){
+try{renderFriendLinks();}catch(e){}
 if(!cache.loaded||window._lezheLoadFailed){
 DB.loadAll(true).then(function(){window._lezheLoadFailed=false;App.refreshAll();}).catch(function(){});
 }
@@ -3653,3 +3676,6 @@ window.addEventListener('load',function(){setTimeout(finishLoading,300);},{once:
 }
 setTimeout(finishLoading,2500);
 })();
+/* 友链渲染兜底：应对 supabase:ready 早于本脚本监听器注册的竞态。
+   加短延迟等 client 就绪，只补渲染一次，不影响正常 supabase:ready 路径。 */
+setTimeout(function(){try{if(supabaseClient&&!IS_LOCAL_PREVIEW)renderFriendLinks();}catch(e){}},1200);

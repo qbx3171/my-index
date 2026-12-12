@@ -163,6 +163,17 @@ const isJunkSoft = (s) =>
   /^__/.test(String(s.name || "").trim()) || String(s.category || "").trim() === "测试";
 const softs = applyFixups(await sb("software?select=*&limit=1000")).filter((s) => !isJunkSoft(s));
 const tutorials = applyFixups(await sb("tutorials?select=*&limit=500"));
+// 友情链接：表未建/读不到时降级为空数组，静态 HTML 保留原有友链兜底（不阻断生成）。
+let friendLinks = [];
+try {
+  const fl = await fetchOnce("friend_links?select=name,url,sort,active&active=eq.true&order=sort.asc,created_at.asc&limit=200");
+  if (Array.isArray(fl)) {
+    friendLinks = fl.filter((f) => f && f.name && /^https?:\/\/[^\s]+$/i.test(String(f.url || "").trim()))
+      .map((f) => ({ name: String(f.name), url: String(f.url).trim() }));
+  }
+} catch (e) {
+  console.log("  [友链] friend_links 表不可读（可能未建），保留静态友链兜底：" + (e.message || ""));
+}
 // 母本兜底：长正文/长描述经代理传输损坏位置随机，定点修复覆盖不全。
 // 对配置了母本的记录，若合并后字段仍残留乱码，直接用本地母本整体覆盖。
 // （6058916d / c298b689 的存储层数据已于 2026-11-03 经服务端探测确认干净，
@@ -615,6 +626,20 @@ try {
   const nav = buildSidebarNav(softs);
   idx = idx.slice(0, a + open.length) + nav + "</div>\n" + idx.slice(b);
   idx = idx.replace(/(<span id="sidebarTotalCount">)共 \d+ 款软件/, `$1共 ${softs.length} 款软件`);
+  // 友情链接：库里有数据就覆盖静态兜底，让爬虫也抓到后台最新友链；无数据则保留 index.html 静态内容
+  if (friendLinks.length) {
+    const flHtml = friendLinks
+      .map(
+        (f, i) =>
+          `<a href="${f.url.replace(/"/g, "&quot;")}" target="_blank" rel="noopener">${f.name.replace(/</g, "&lt;")}</a>${i < friendLinks.length - 1 ? " | " : ""}`
+      )
+      .join("");
+    idx = idx.replace(
+      /(<span id="friendLinks">)[\s\S]*?(<\/span>)/,
+      (m, o, cl) => o + flHtml + cl
+    );
+    console.log(`友链静态同步：${friendLinks.length} 条`);
+  }
   // <a> 需要去掉默认下划线与链接色，其余样式沿用 .category-item-side
   if (!idx.includes("a.category-item-side{text-decoration:none")) {
     idx = idx.replace(
