@@ -2880,7 +2880,7 @@ var logo=((c.querySelector('#flLogo')||{}).value||'').trim();
 if(!name){toast('请输入显示名称','error');btn.disabled=false;return;}
 if(!/^https?:\/\/[^\s]+$/i.test(url)){toast('链接须以 http:// 或 https:// 开头','error');btn.disabled=false;return;}
 if(logo&&!/^(https?:\/\/|\/)[^\s]*$/i.test(logo)){toast('图标地址需以 http://、https:// 或 / 开头','error');btn.disabled=false;return;}
-try{await DB.addFriend({name:name,url:url,sort:sort,active:true,logo:logo||null});DB.addLog('添加友链',name+' → '+url);toast('友链已添加，图标会自动抓取该网站 logo');self.renderFriends(c);}catch(e){var m=(e&&e.message)||'';toast(/column|logo/i.test(m)&&/exist/i.test(m)?'添加失败：friend_links 表缺少 logo 字段，请先执行建表 SQL 的升级语句':'添加失败: '+m,'error');btn.disabled=false;}
+try{var flPayload={name:name,url:url,sort:sort,active:true};if(logo)flPayload.logo=logo;await DB.addFriend(flPayload);DB.addLog('添加友链',name+' → '+url);toast('友链已添加，图标会自动抓取该网站 logo');self.renderFriends(c);}catch(e){var m=(e&&e.message)||'';toast(/column|logo/i.test(m)&&/exist/i.test(m)?'添加失败：friend_links 表缺少 logo 字段，请先执行建表 SQL 的升级语句':'添加失败: '+m,'error');btn.disabled=false;}
 });
 /* 编辑 / 启停 / 删除 */
 c.querySelectorAll('.actions button[data-act]').forEach(function(b){b.addEventListener('click',async function(){
