@@ -3578,6 +3578,41 @@ _save:function(list){
 var uid=(currentUser&&currentUser.id)||'';
 try{localStorage.setItem(uid?this._keyFor(uid):this._key,JSON.stringify(list));}catch(e){}
 },
+/* 跨设备同步：把已解锁列表存到 profiles.achievements（需执行 seo/achievements-schema.sql）。
+   列未建或无权限时静默降级为仅本机，不影响原有功能。 */
+_cloudUid:'',_cloudPromise:null,
+_loadCloud:async function(uid){
+if(!supabaseClient||!uid)return false;
+if(this._cloudUid===uid)return this._cloudPromise; // 并发复用同一个 Promise，避免读到未合并的本地列表
+var self=this;
+this._cloudUid=uid; // 只尝试一次，失败也不反复打请求
+this._cloudPromise=(async function(){
+try{
+var r=await supabaseClient.from('profiles').select('achievements').eq('id',uid).maybeSingle();
+if(r.error)return false;
+var cloud=r.data&&r.data.achievements;
+var local=self.getUnlocked();
+if(Array.isArray(cloud)&&cloud.length){
+var merged=local.slice(),changed=false;
+cloud.forEach(function(id){if(typeof id==='string'&&merged.indexOf(id)===-1){merged.push(id);changed=true;}});
+if(changed)self._save(merged); // 云端有、本机没有：静默补齐，不弹提示
+}else if(local.length){
+await self._saveCloud(local,uid); // 本机有、云端空：首次升级/新设备，静默上传
+}
+return true;
+}catch(e){return false;}
+})();
+return await this._cloudPromise;
+},
+_saveCloud:async function(list,uid){
+if(!supabaseClient)return false;
+uid=uid||(currentUser&&currentUser.id);
+if(!uid)return false;
+try{
+var r=await supabaseClient.from('profiles').update({achievements:list}).eq('id',uid).select('id');
+return !r.error;
+}catch(e){return false;}
+},
 _unlockText:function(added){
 if(added.length===1)return '🏅 解锁成就：'+added[0].name;
 var names=added.slice(0,3).map(function(a){return a.name;}).join('、');
@@ -3592,6 +3627,7 @@ if(this._busy&&this._busyUid===uid)return this._busy;
 this._busyUid=uid;
 this._busy=(async function(){
 try{
+await self._loadCloud(uid);
 var favCount=safeParse(localStorage.getItem('lezhe_favorites'),[]).length;
 var viewCount=safeParse(localStorage.getItem('lezhe_view_history'),[]).length;
 var searchCount=safeParse(localStorage.getItem('lezhe_search_history'),[]).length;
@@ -3614,12 +3650,17 @@ if(unlocked.indexOf(a.id)===-1&&a.check(data)){unlocked.push(a.id);added.push(a)
 if(!added.length)return;
 self._save(unlocked);
 if(!opts.silent)toast(self._unlockText(added),'success');
+self._saveCloud(unlocked,uid); // 后台上传，不阻塞提示
 }catch(e){}
 })();
 try{return await this._busy;}catch(e){}finally{if(this._busyUid===uid){this._busy=null;this._busyUid='';}}
 },
 render:function(container){
 if(!container)return;
+var self=this;
+if(currentUser&&this._cloudUid!==currentUser.id){
+this._loadCloud(currentUser.id).then(function(ok){if(ok)self.render(container);});
+}
 var unlocked=this.getUnlocked();
 container.innerHTML='<div class="achievement-grid">'+ACHIEVEMENTS.map(function(a){
 var on=unlocked.indexOf(a.id)>-1;
