@@ -2334,29 +2334,70 @@ var ACHIEVEMENTS=[
 ];
 var Achievement={
 _key:'lezhe_achievements',
-getUnlocked:function(){return safeParse(localStorage.getItem(this._key),[]);},
-check:async function(){
+/* 已解锁列表按账号分开存：旧版只用全局 key，换账号 / 换设备 / 清缓存后
+   都会把同一批成就重新判定成「新解锁」而再弹一次；另外登录成功与首屏
+   1.5s 兜底会并发跑两次 check，读-改-写之间隔着两次网络请求，第二次读到的
+   还是旧列表，于是同一批成就连弹好几条。这里三处一起修：
+   ① 按 user_id 分键（迁移旧全局 key，迁移后删除，避免串号）
+   ② 先落盘再提示 —— 后到的并发调用读到的已是新列表，不再重复提示
+   ③ check 并发合并 + 一次最多一条汇总提示 */
+_keyFor:function(uid){return 'lezhe_ach2_'+uid;},
+_busy:null,_busyUid:'',
+getUnlocked:function(){
+var uid=(currentUser&&currentUser.id)||'';
+var key=uid?this._keyFor(uid):this._key;
+var arr=safeParse(localStorage.getItem(key),null);
+if(Array.isArray(arr))return arr;
+var legacy=safeParse(localStorage.getItem(this._key),[]);
+if(!Array.isArray(legacy))legacy=[];
+if(uid){
+try{localStorage.setItem(key,JSON.stringify(legacy));localStorage.removeItem(this._key);}catch(e){}
+}
+return legacy;
+},
+_save:function(list){
+var uid=(currentUser&&currentUser.id)||'';
+try{localStorage.setItem(uid?this._keyFor(uid):this._key,JSON.stringify(list));}catch(e){}
+},
+_unlockText:function(added){
+if(added.length===1)return '🏅 解锁成就：'+added[0].name;
+var names=added.slice(0,3).map(function(a){return a.name;}).join('、');
+return '🏅 解锁 '+added.length+' 个新成就：'+names+(added.length>3?' 等':'');
+},
+check:async function(opts){
+opts=opts||{};
+var self=this;
 if(!currentUser)return;
+var uid=currentUser.id;
+if(this._busy&&this._busyUid===uid)return this._busy;
+this._busyUid=uid;
+this._busy=(async function(){
+try{
 var favCount=safeParse(localStorage.getItem('lezhe_favorites'),[]).length;
 var viewCount=safeParse(localStorage.getItem('lezhe_view_history'),[]).length;
 var searchCount=safeParse(localStorage.getItem('lezhe_search_history'),[]).length;
 var streak=0,points=0;
 try{
-var r=await supabaseClient.from('user_points').select('points,streak').eq('user_id',currentUser.id).maybeSingle();
+var r=await supabaseClient.from('user_points').select('points,streak').eq('user_id',uid).maybeSingle();
 if(r.data){points=r.data.points||0;streak=r.data.streak||0;}
 }catch(e){}
 var redeemCount=0;
 try{
-var rr=await supabaseClient.from('redeems').select('id').eq('user_id',currentUser.id);
+var rr=await supabaseClient.from('redeems').select('id').eq('user_id',uid);
 redeemCount=(rr.data||[]).length;
 }catch(e){}
 var data={favCount:favCount,viewCount:viewCount,searchCount:searchCount,streak:streak,points:points,redeemCount:redeemCount};
-var unlocked=this.getUnlocked();
-var changed=false;
+var unlocked=self.getUnlocked();
+var added=[];
 ACHIEVEMENTS.forEach(function(a){
-if(unlocked.indexOf(a.id)===-1&&a.check(data)){unlocked.push(a.id);changed=true;toast('🏅 解锁成就：'+a.name,'success');}
+if(unlocked.indexOf(a.id)===-1&&a.check(data)){unlocked.push(a.id);added.push(a);}
 });
-if(changed)try{localStorage.setItem(this._key,JSON.stringify(unlocked));}catch(e){}
+if(!added.length)return;
+self._save(unlocked);
+if(!opts.silent)toast(self._unlockText(added),'success');
+}catch(e){}
+})();
+try{return await this._busy;}catch(e){}finally{if(this._busyUid===uid){this._busy=null;this._busyUid='';}}
 },
 render:function(container){
 if(!container)return;
@@ -3723,7 +3764,7 @@ toast('反馈已提交，感谢！','success');
 document.getElementById('fbContent').value='';
 fbClose();
 });
-setTimeout(function(){Achievement.check();},1500);
+setTimeout(function(){Achievement.check({silent:true});},1500);
 setTimeout(initPresence,800);
 (function(){
   var _lastCount=DB.getSoftware().length;
