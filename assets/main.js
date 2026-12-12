@@ -393,14 +393,19 @@ return FL_MANIFEST_P;
 function flVectorIcon(b){
 return '<svg class="fl-ico" aria-hidden="true" focusable="false"><use href="#fli-'+(b||'link')+'"></use></svg>';
 }
-/* 图标优先级：后台自填 logo > 本地已抓取的品牌图 > 对方站点图标（apple-touch-icon→favicon.ico）> 内置矢量图标 */
+/* 图标优先级：后台自填 logo > 本地已抓取的品牌图 > 已知品牌用内置矢量图 > 对方站点图标（apple-touch-icon→favicon.ico）
+   已知品牌不再试探外站，避免被墙域名长时间挂起（如 v2ex）。 */
+function flImgHtml(src,b,alt){
+return '<img class="fl-ico fl-ico-img" src="'+escapeAttr(src)+'"'+(alt?' data-alt="'+escapeAttr(alt)+'"':'')+' alt="" width="19" height="19" loading="lazy" decoding="async" data-fb="'+(b||'link')+'">';
+}
 function flIconHtml(url,custom,man){
 var b=flBrandOf(url),host=flHostOf(url),c=String(custom||'').trim(),src='';
 if(/^https?:\/\/[^\s]+$/i.test(c)||/^\/[^\s]+$/.test(c))src=c;
 if(!src&&man&&host&&man[host]&&man[host].file)src=man[host].file;
-if(src)return '<img class="fl-ico fl-ico-img" src="'+escapeAttr(src)+'" alt="" width="19" height="19" loading="lazy" decoding="async" data-fb="'+(b||'link')+'">';
-if(host)return '<img class="fl-ico fl-ico-img" src="https://'+escapeAttr(host)+'/apple-touch-icon.png" data-alt="https://'+escapeAttr(host)+'/favicon.ico" alt="" width="19" height="19" loading="lazy" decoding="async" data-fb="'+(b||'link')+'">';
-return flVectorIcon(b);
+if(src)return flImgHtml(src,b);
+if(b&&document.getElementById('fli-'+b))return flVectorIcon(b);
+if(host)return flImgHtml('https://'+host+'/apple-touch-icon.png',b,'https://'+host+'/favicon.ico');
+return flVectorIcon('');
 }
 function flChip(name,url,custom,man){
 var b=flBrandOf(url);
@@ -408,16 +413,19 @@ return '<a class="fl-chip"'+(b?' data-b="'+b+'"':'')+' href="'+escapeAttr(url)+'
 +'>'+flIconHtml(url,custom,man)
 +'<span>'+escapeHTML(name)+'</span></a>';
 }
-/* 图片挂掉时的降级：先换 favicon.ico，再换内置矢量图标（避免出现破图） */
+/* 图片挂掉时的降级：先换 favicon.ico，再换内置矢量图标（避免出现破图/长时间空白） */
 function attachFriendIconFallback(root){
 var scope=root||document;
 var imgs=scope.querySelectorAll?scope.querySelectorAll('#friendLinks img.fl-ico-img'):[];
 for(var i=0;i<imgs.length;i++){
 (function(img){
 if(img.__flFix)return;img.__flFix=1;
+var dead=false;
 function fail(){
+if(dead)return;
 var alt=img.getAttribute('data-alt');
-if(alt){img.removeAttribute('data-alt');img.setAttribute('src',alt);return;}
+if(alt){img.removeAttribute('data-alt');img.setAttribute('src',alt);arm(5000);return;}
+dead=true;
 var b=img.getAttribute('data-fb')||'link';
 if(!document.getElementById('fli-'+b))b='link';
 if(img.parentNode){
@@ -425,8 +433,13 @@ img.insertAdjacentHTML('afterend',flVectorIcon(b));
 img.parentNode.removeChild(img);
 }
 }
+function arm(ms){
+setTimeout(function(){if(!(img.complete&&img.naturalWidth>0))fail();},ms);
+}
 img.addEventListener('error',fail);
+img.addEventListener('load',function(){if(img.naturalWidth>0)dead=true;});
 if(img.complete&&img.naturalWidth===0)fail();
+else if(!img.complete)arm(6000);
 })(imgs[i]);
 }
 }
