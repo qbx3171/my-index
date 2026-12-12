@@ -242,6 +242,8 @@ body.nav-open .sidebar-backdrop{opacity:1;pointer-events:auto}
 .table-wrap td .actions .reply-btn:hover{background:var(--gr);color:#fff;border-color:transparent}
 .table-wrap td .actions .status-btn{background:rgba(15,169,104,.1);color:var(--gr);border-color:rgba(15,169,104,.14)}
 .table-wrap td .actions .status-btn:hover{background:var(--gr);color:#fff;border-color:transparent}
+.table-wrap td .actions .icon-btn{background:rgba(245,158,11,.12);color:#d97706;border-color:rgba(245,158,11,.16)}
+.table-wrap td .actions .icon-btn:hover{background:#f59e0b;color:#fff;border-color:transparent}
 .table-wrap td .actions .approve-btn{background:rgba(15,169,104,.1);color:var(--gr);border-color:rgba(15,169,104,.14)}
 .table-wrap td .actions .approve-btn:hover{background:var(--gr);color:#fff;border-color:transparent}
 .table-wrap td .actions .reject-btn{background:rgba(239,68,68,.1);color:var(--rd);border-color:rgba(239,68,68,.14)}
@@ -2826,7 +2828,7 @@ var list=await DB.friends(true);
 var err=DB._flErr;
 var errMsg=(err&&(err.message||err.details||''))||'';
 var needTable=/PGRST205|does not exist|Could not find the table/i.test(errMsg);
-var h='<h2 class="page-title">🔗 友链管理</h2><p class="page-sub">管理首页页脚的友情链接，保存后前台即时生效</p>';
+var h='<h2 class="page-title">🔗 友链管理</h2><p class="page-sub">管理首页页脚的友情链接。图标无需上传：保存后前台会自动抓取该网站自己的 logo（也可在「图标」里手动指定图片地址），前台即时生效。</p>';
 if(needTable){
 h+='<div class="card" style="padding:20px;line-height:1.8;"><h3 style="margin-top:0;">⚠️ 需要先创建数据表</h3>';
 h+='<p>检测到 <code>friend_links</code> 表尚未创建。请到 <b>Supabase Dashboard → SQL Editor</b> 粘贴执行仓库中的 <code>seo/friend-links-schema.sql</code>（含建表、权限与 6 条初始友链），执行一次即可。</p>';
@@ -2838,20 +2840,28 @@ h+='<div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;align-it
 h+='<input type="text" id="flName" placeholder="显示名称，如 PhotoAgent" style="padding:10px 16px;border-radius:999px;border:1px solid var(--glassBd);background:var(--inp);flex:1;min-width:130px;color:var(--tx);min-height:44px;" />';
 h+='<input type="text" id="flUrl" placeholder="链接 https://example.com/" style="padding:10px 16px;border-radius:999px;border:1px solid var(--glassBd);background:var(--inp);flex:2;min-width:200px;color:var(--tx);min-height:44px;" />';
 h+='<input type="number" id="flSort" placeholder="排序" value="0" style="padding:10px 12px;border-radius:999px;border:1px solid var(--glassBd);background:var(--inp);width:90px;color:var(--tx);min-height:44px;" />';
+h+='<input type="text" id="flLogo" placeholder="图标地址（可选，留空自动抓网站 logo）" style="padding:10px 16px;border-radius:999px;border:1px solid var(--glassBd);background:var(--inp);flex:1.4;min-width:180px;color:var(--tx);min-height:44px;" />';
 h+='<button class="btn btn-sm btn-primary" id="addFlBtn">⊕ 添加友链</button></div>';
-h+='<div class="table-wrap"><table><thead><tr><th>显示名称</th><th>链接</th><th>排序</th><th>状态</th><th style="width:200px;">操作</th></tr></thead><tbody>';
-if(list.length===0)h+='<tr class="empty-row"><td colspan="5">暂无友链，可在上方添加，或先执行建表 SQL 载入初始友链</td></tr>';
+h+='<div class="table-wrap"><table><thead><tr><th style="width:56px;">图标</th><th>显示名称</th><th>链接</th><th>排序</th><th>状态</th><th style="width:250px;">操作</th></tr></thead><tbody>';
+if(list.length===0)h+='<tr class="empty-row"><td colspan="6">暂无友链，可在上方添加，或先执行建表 SQL 载入初始友链</td></tr>';
 else{
+var flMan={};
+try{var mr=await fetch('/assets/friend-logos/manifest.json',{cache:'force-cache'});if(mr.ok)flMan=await mr.json();}catch(e){}
 for(var i=0;i<list.length;i++){
 var f=list[i];
 var url=String(f.url||'');
 var safeUrl=/^https?:\/\//i.test(url)?url:'#';
-h+='<tr><td data-label="显示名称"><strong>'+escapeHTML(f.name)+'</strong></td>';
+var flHost='';try{flHost=new URL(url).hostname.replace(/^www\./i,'');}catch(e){}
+var flLogo=String(f.logo||'').trim();
+if(!/^(https?:\/\/|\/)/i.test(flLogo))flLogo=(flMan[flHost]&&flMan[flHost].file)||(flHost?('https://'+flHost+'/favicon.ico'):'');
+h+='<tr><td data-label="图标">'+(flLogo?'<img src="'+escapeAttr(flLogo)+'" alt="" width="20" height="20" style="border-radius:5px;display:block;object-fit:contain;background:#fff;padding:2px;box-sizing:content-box;" onerror="this.style.visibility=\'hidden\'">':'<span style="color:var(--dim);">—</span>')+'</td>';
+h+='<td data-label="显示名称"><strong>'+escapeHTML(f.name)+'</strong>'+(f.logo?' <span style="font-size:.7rem;color:var(--cy);">自定义图标</span>':'')+'</td>';
 h+='<td data-label="链接"><a href="'+escapeAttr(safeUrl)+'" target="_blank" rel="noopener" style="color:var(--cy);word-break:break-all;">'+escapeHTML(url)+'</a></td>';
 h+='<td data-label="排序">'+(f.sort||0)+'</td>';
 h+='<td data-label="状态">'+(f.active?'<span style="color:var(--gr);">启用</span>':'<span style="color:var(--dim);">停用</span>')+'</td>';
 h+='<td data-label="操作"><div class="actions">';
 h+='<button class="edit-btn" data-act="edit" data-id="'+escapeAttr(f.id)+'">编辑</button>';
+h+='<button class="icon-btn" data-act="logo" data-id="'+escapeAttr(f.id)+'" title="设置图标（留空=自动抓取网站 logo）">图标</button>';
 h+='<button class="status-btn" data-act="toggle" data-id="'+escapeAttr(f.id)+'" data-active="'+(f.active?'1':'0')+'">'+(f.active?'停用':'启用')+'</button>';
 h+='<button class="del-btn" data-act="del" data-id="'+escapeAttr(f.id)+'">删除</button>';
 h+='</div></td></tr>';
@@ -2866,9 +2876,11 @@ var btn=this;btn.disabled=true;
 var name=(c.querySelector('#flName').value||'').trim();
 var url=(c.querySelector('#flUrl').value||'').trim();
 var sort=parseInt(c.querySelector('#flSort').value,10)||0;
+var logo=((c.querySelector('#flLogo')||{}).value||'').trim();
 if(!name){toast('请输入显示名称','error');btn.disabled=false;return;}
 if(!/^https?:\/\/[^\s]+$/i.test(url)){toast('链接须以 http:// 或 https:// 开头','error');btn.disabled=false;return;}
-try{await DB.addFriend({name:name,url:url,sort:sort,active:true});DB.addLog('添加友链',name+' → '+url);toast('友链已添加，前台即将生效');self.renderFriends(c);}catch(e){toast('添加失败: '+((e&&e.message)||''),'error');btn.disabled=false;}
+if(logo&&!/^(https?:\/\/|\/)[^\s]*$/i.test(logo)){toast('图标地址需以 http://、https:// 或 / 开头','error');btn.disabled=false;return;}
+try{await DB.addFriend({name:name,url:url,sort:sort,active:true,logo:logo||null});DB.addLog('添加友链',name+' → '+url);toast('友链已添加，图标会自动抓取该网站 logo');self.renderFriends(c);}catch(e){var m=(e&&e.message)||'';toast(/column|logo/i.test(m)&&/exist/i.test(m)?'添加失败：friend_links 表缺少 logo 字段，请先执行建表 SQL 的升级语句':'添加失败: '+m,'error');btn.disabled=false;}
 });
 /* 编辑 / 启停 / 删除 */
 c.querySelectorAll('.actions button[data-act]').forEach(function(b){b.addEventListener('click',async function(){
@@ -2884,6 +2896,15 @@ if(nu===null||!/^https?:\/\/[^\s]+$/i.test(nu.trim())){btn.disabled=false;btn.te
 var ns=await uiPrompt('排序（数字，小的在前）：',String(row.sort||0),{title:'编辑排序',icon:'⇅',okText:'保存'});
 var sortNum=ns===null?(row.sort||0):(parseInt(ns,10)||0);
 try{await DB.updFriend(id,{name:nv.trim(),url:nu.trim(),sort:sortNum});DB.addLog('编辑友链',row.name+' → '+nv.trim());toast('已保存，前台即将生效');self.renderFriends(c);}catch(e){toast('保存失败: '+((e&&e.message)||''),'error');btn.disabled=false;btn.textContent='编辑';}
+return;
+}
+if(act==='logo'){
+btn.disabled=true;btn.textContent='...';
+var lw=await uiPrompt('图标地址（留空 = 自动抓取该网站 logo）：',row.logo||'',{title:'设置友链图标',icon:'🖼',okText:'保存'});
+if(lw===null){btn.disabled=false;btn.textContent='图标';return;}
+var lv=lw.trim();
+if(lv&&!/^(https?:\/\/|\/)[^\s]*$/i.test(lv)){toast('图标地址需以 http://、https:// 或 / 开头','error');btn.disabled=false;btn.textContent='图标';return;}
+try{await DB.updFriend(id,{logo:lv||null});DB.addLog('设置友链图标',row.name+' → '+(lv||'自动'));toast(lv?'已设置自定义图标':'已改为自动抓取网站 logo');self.renderFriends(c);}catch(e){var em=(e&&e.message)||'';toast(/column|logo/i.test(em)&&/exist/i.test(em)?'保存失败：friend_links 表缺少 logo 字段，请先执行建表 SQL 的升级语句':'保存失败: '+em,'error');btn.disabled=false;btn.textContent='图标';}
 return;
 }
 if(act==='toggle'){

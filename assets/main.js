@@ -378,29 +378,74 @@ for(var i=0;i<FL_BRANDS.length;i++){if(FL_BRANDS[i][0].test(h))return FL_BRANDS[
 }catch(e){}
 return '';
 }
-/* 有官方 logo 图（非矢量）的品牌：直接用站点内图片，其余走 #fli-* 矢量图标 */
-var FL_LOGOS={photoagent:'/assets/friend-logos/photoagent.png'};
-function flIconHtml(b){
-if(b&&FL_LOGOS[b])return '<img class="fl-ico fl-ico-img" src="'+FL_LOGOS[b]+'" alt="" width="19" height="19" loading="lazy" decoding="async">';
+function flHostOf(url){
+try{return new URL(url,location.href).hostname.replace(/^www\./i,'');}catch(e){return '';}
+}
+/* 已抓取到本站的品牌图清单（assets/friend-logos/manifest.json，由 seo/friend-logos.mjs 生成） */
+var FL_MANIFEST=null,FL_MANIFEST_P=null;
+function loadFriendManifest(){
+if(FL_MANIFEST_P)return FL_MANIFEST_P;
+FL_MANIFEST_P=fetch('/assets/friend-logos/manifest.json',{cache:'force-cache'}).then(function(r){
+return r.ok?r.json():{};
+}).catch(function(){return {};}).then(function(m){FL_MANIFEST=m||{};return FL_MANIFEST;});
+return FL_MANIFEST_P;
+}
+function flVectorIcon(b){
 return '<svg class="fl-ico" aria-hidden="true" focusable="false"><use href="#fli-'+(b||'link')+'"></use></svg>';
 }
-function flChip(name,url){
+/* 图标优先级：后台自填 logo > 本地已抓取的品牌图 > 对方站点图标（apple-touch-icon→favicon.ico）> 内置矢量图标 */
+function flIconHtml(url,custom,man){
+var b=flBrandOf(url),host=flHostOf(url),c=String(custom||'').trim(),src='';
+if(/^https?:\/\/[^\s]+$/i.test(c)||/^\/[^\s]+$/.test(c))src=c;
+if(!src&&man&&host&&man[host]&&man[host].file)src=man[host].file;
+if(src)return '<img class="fl-ico fl-ico-img" src="'+escapeAttr(src)+'" alt="" width="19" height="19" loading="lazy" decoding="async" data-fb="'+(b||'link')+'">';
+if(host)return '<img class="fl-ico fl-ico-img" src="https://'+escapeAttr(host)+'/apple-touch-icon.png" data-alt="https://'+escapeAttr(host)+'/favicon.ico" alt="" width="19" height="19" loading="lazy" decoding="async" data-fb="'+(b||'link')+'">';
+return flVectorIcon(b);
+}
+function flChip(name,url,custom,man){
 var b=flBrandOf(url);
 return '<a class="fl-chip"'+(b?' data-b="'+b+'"':'')+' href="'+escapeAttr(url)+'" target="_blank" rel="noopener nofollow"'
-+'>'+flIconHtml(b)
++'>'+flIconHtml(url,custom,man)
 +'<span>'+escapeHTML(name)+'</span></a>';
+}
+/* 图片挂掉时的降级：先换 favicon.ico，再换内置矢量图标（避免出现破图） */
+function attachFriendIconFallback(root){
+var scope=root||document;
+var imgs=scope.querySelectorAll?scope.querySelectorAll('#friendLinks img.fl-ico-img'):[];
+for(var i=0;i<imgs.length;i++){
+(function(img){
+if(img.__flFix)return;img.__flFix=1;
+function fail(){
+var alt=img.getAttribute('data-alt');
+if(alt){img.removeAttribute('data-alt');img.setAttribute('src',alt);return;}
+var b=img.getAttribute('data-fb')||'link';
+if(!document.getElementById('fli-'+b))b='link';
+if(img.parentNode){
+img.insertAdjacentHTML('afterend',flVectorIcon(b));
+img.parentNode.removeChild(img);
+}
+}
+img.addEventListener('error',fail);
+if(img.complete&&img.naturalWidth===0)fail();
+})(imgs[i]);
+}
 }
 function renderFriendLinks(){
 var box=document.getElementById('friendLinks');
 if(!box||!supabaseClient||IS_LOCAL_PREVIEW)return;
 try{
-supabaseClient.from('friend_links').select('name,url,sort,active').eq('active',true).order('sort',{ascending:true}).order('created_at',{ascending:true}).then(function(r){
-if(r.error||!Array.isArray(r.data)||!r.data.length)return; // 保留静态兜底
+Promise.all([
+supabaseClient.from('friend_links').select('*').eq('active',true).order('sort',{ascending:true}).order('created_at',{ascending:true}),
+loadFriendManifest()
+]).then(function(res){
+var r=res[0];
+if(!r||r.error||!Array.isArray(r.data)||!r.data.length)return; // 保留静态兜底
 var rows=r.data.filter(function(f){
 return f&&f.name&&/^https?:\/\/[^\s]+$/i.test(String(f.url||'').trim());
 });
 if(!rows.length)return; // 全被过滤掉也保留兜底
-box.innerHTML=rows.map(function(f){return flChip(String(f.name),String(f.url).trim());}).join('');
+box.innerHTML=rows.map(function(f){return flChip(String(f.name),String(f.url).trim(),f.logo,FL_MANIFEST);}).join('');
+attachFriendIconFallback(box);
 }).catch(function(){});
 }catch(e){}
 }
@@ -408,6 +453,7 @@ box.innerHTML=rows.map(function(f){return flChip(String(f.name),String(f.url).tr
    详情浮层打开时不打断，关掉后由 5 分钟轮询补齐。 */
 function applyDataRevUpdate(){
 try{renderFriendLinks();}catch(e){}
+try{attachFriendIconFallback(document);}catch(e){}
 if(document.querySelector('.detail-overlay.open'))return;
 DB.loadAll(true).then(function(){
 try{App.refreshAll();}catch(e){console.warn('[DB] 刷新视图失败：',e&&e.message);}
@@ -3723,3 +3769,5 @@ setTimeout(finishLoading,2500);
 /* 友链渲染兜底：应对 supabase:ready 早于本脚本监听器注册的竞态。
    加短延迟等 client 就绪，只补渲染一次，不影响正常 supabase:ready 路径。 */
 setTimeout(function(){try{if(supabaseClient&&!IS_LOCAL_PREVIEW)renderFriendLinks();}catch(e){}},1200);
+/* 静态友链的图标兜底：本地品牌图 404 时自动降级，避免破图 */
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){try{attachFriendIconFallback(document);}catch(e){}});else {try{attachFriendIconFallback(document);}catch(e){}}

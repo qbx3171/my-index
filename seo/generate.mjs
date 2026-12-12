@@ -24,6 +24,8 @@ import { buildAiSection } from "./ai-section.mjs";
 import { DESC_OVERRIDES, NAME_OVERRIDES, CATEGORY_OVERRIDES } from "./overrides.mjs";
 // 互链别名集抽到 ./aliases.mjs（2026-11-27），与 tutorial-pick.mjs 共用同一套判定
 import { norm, aliasesOf } from "./aliases.mjs";
+// 友链品牌图标：抓站点真实 logo 落到 assets/friend-logos/（2026-12-12）
+import { resolveLogos, readManifest } from "./friend-logos.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -166,13 +168,26 @@ const tutorials = applyFixups(await sb("tutorials?select=*&limit=500"));
 // 友情链接：表未建/读不到时降级为空数组，静态 HTML 保留原有友链兜底（不阻断生成）。
 let friendLinks = [];
 try {
-  const fl = await fetchOnce("friend_links?select=name,url,sort,active&active=eq.true&order=sort.asc,created_at.asc&limit=200");
+  const fl = await fetchOnce("friend_links?select=*&active=eq.true&order=sort.asc,created_at.asc&limit=200");
   if (Array.isArray(fl)) {
     friendLinks = fl.filter((f) => f && f.name && /^https?:\/\/[^\s]+$/i.test(String(f.url || "").trim()))
-      .map((f) => ({ name: String(f.name), url: String(f.url).trim() }));
+      .map((f) => ({ name: String(f.name), url: String(f.url).trim(), logo: String(f.logo || "").trim() }));
   }
 } catch (e) {
   console.log("  [友链] friend_links 表不可读（可能未建），保留静态友链兜底：" + (e.message || ""));
+}
+// 友链 logo：按站点域名抓真实品牌图标，落到 assets/friend-logos/，静态页直接用本地文件。
+// 单站抓不到不影响生成（回退到内置矢量图标）。
+let friendLogoManifest = {};
+if (friendLinks.length) {
+  try {
+    await resolveLogos(friendLinks.map((f) => f.url));
+    friendLogoManifest = readManifest();
+    const okN = friendLinks.filter((f) => friendLogoManifest[hostOf(f.url)] || f.logo).length;
+    console.log(`  [友链] 品牌图标：${okN}/${friendLinks.length} 已就绪`);
+  } catch (e) {
+    console.log("  [友链] 图标抓取失败（不影响生成）：" + (e.message || ""));
+  }
 }
 // 母本兜底：长正文/长描述经代理传输损坏位置随机，定点修复覆盖不全。
 // 对配置了母本的记录，若合并后字段仍残留乱码，直接用本地母本整体覆盖。
@@ -559,17 +574,31 @@ function flBrandOf(url) {
   } catch (e) {}
   return "";
 }
-// 有官方 logo 图的品牌：走站点内图片（与 assets/main.js 的 FL_LOGOS 保持一致）
-const FL_LOGOS = { photoagent: "/assets/friend-logos/photoagent.png" };
-function flIconHtml(b) {
-  if (b && FL_LOGOS[b])
-    return `<img class="fl-ico fl-ico-img" src="${FL_LOGOS[b]}" alt="" width="19" height="19" loading="lazy" decoding="async">`;
+function hostOf(u) {
+  try {
+    return new URL(String(u)).hostname.replace(/^www\./i, "");
+  } catch (e) {
+    return "";
+  }
+}
+// 图标地址只放行 http(s) 与站内绝对路径
+function safeIconSrc(s) {
+  s = String(s || "").trim();
+  return /^https?:\/\/[^\s]+$/i.test(s) || /^\/[^\s]+$/.test(s) ? s : "";
+}
+// 图标优先级：后台自填 logo > 已抓取到本站的本地品牌图 > 内置矢量图标
+function flIconHtml(url, man, custom) {
+  const b = flBrandOf(url);
+  const host = hostOf(url);
+  const src = safeIconSrc(custom) || ((man && man[host] && man[host].file) || "");
+  if (src)
+    return `<img class="fl-ico fl-ico-img" src="${navEsc(src)}" alt="" width="19" height="19" loading="lazy" decoding="async" data-fb="${b || "link"}">`;
   return `<svg class="fl-ico" aria-hidden="true" focusable="false"><use href="#fli-${b || "link"}"></use></svg>`;
 }
-function flChipHtml(name, url) {
+function flChipHtml(name, url, man, custom) {
   const u = navEsc(String(url).trim());
   const b = flBrandOf(u);
-  return `<a class="fl-chip"${b ? ` data-b="${b}"` : ""} href="${u}" target="_blank" rel="noopener nofollow">${flIconHtml(b)}<span>${navEsc(name)}</span></a>`;
+  return `<a class="fl-chip"${b ? ` data-b="${b}"` : ""} href="${u}" target="_blank" rel="noopener nofollow">${flIconHtml(u, man, custom)}<span>${navEsc(name)}</span></a>`;
 }
 
 function buildSidebarNav(all) {
@@ -658,7 +687,7 @@ try {
   // 友情链接：库里有数据就覆盖静态兜底，让爬虫也抓到后台最新友链；无数据则保留 index.html 静态内容
   if (friendLinks.length) {
     const flHtml = friendLinks
-      .map((f) => flChipHtml(f.name, f.url))
+      .map((f) => flChipHtml(f.name, f.url, friendLogoManifest, f.logo))
       .join("");
     idx = idx.replace(
       /(<span id="friendLinks"[^>]*>)[\s\S]*?(<\/span>)/,

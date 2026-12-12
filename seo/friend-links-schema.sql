@@ -7,15 +7,21 @@
 --   * RLS 全程开启，不存在「anon 可写」的安全风险（不触发 security-check BLOCKER）。
 --   * seed 数据 = 迁移前 index.html 里已有的 6 个友链，保证建表后后台立即有数据可管理、
 --     前台显示与迁移前一致。之后在后台改即可，无需再动静态 HTML。
+--   * logo 列留空时，前台按域名自动抓取对方网站的品牌图标（seo/friend-logos.mjs 落到
+--     assets/friend-logos/，浏览器侧再兜底取站点 apple-touch-icon / favicon.ico）。
 
 create table if not exists public.friend_links (
   id          uuid primary key default gen_random_uuid(),
   name        text not null,                 -- 显示名称，如「GitHub」「PhotoAgent」
   url         text not null,                 -- 完整链接，含 https://
+  logo        text,                          -- 图标地址（可空）。留空 = 前台自动抓取该网站自己的 logo
   sort        int  not null default 0,       -- 排序，小的在前
   active      boolean not null default true, -- 是否在前台显示
   created_at  timestamptz not null default now()
 );
+
+-- 老库升级：已建过表的话补这一列（幂等）
+alter table public.friend_links add column if not exists logo text;
 
 create index if not exists friend_links_active_sort_idx on public.friend_links(active, sort);
 
