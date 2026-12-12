@@ -369,6 +369,21 @@ saveCacheToStorage();
    后台「友链管理」改的是 friend_links 表，这里读库覆盖页脚 #friendLinks。
    * 只在非本地预览且 client 就绪时执行；本地/读不到/表未建一律保留静态 HTML 兜底（SEO 与离线安全）。
    * 只放行 http(s) 链接，名称/URL 全部转义，杜绝 JS 伪协议与注入。 */
+/* 友链胶囊：按域名匹配品牌图标（图标定义见 index.html 页脚 #fli-* symbol） */
+var FL_BRANDS=[[/(^|\.)github\.com$/i,'github'],[/(^|\.)v2ex\.com$/i,'v2ex'],[/(^|\.)(oschina\.net|gitee\.com)$/i,'oschina'],[/(^|\.)csdn\.net$/i,'csdn'],[/(^|\.)zhihu\.com$/i,'zhihu'],[/(^|\.)photoagent\.cn$/i,'photoagent']];
+function flBrandOf(url){
+try{
+var h=new URL(url,location.href).hostname.replace(/^www\./i,'');
+for(var i=0;i<FL_BRANDS.length;i++){if(FL_BRANDS[i][0].test(h))return FL_BRANDS[i][1];}
+}catch(e){}
+return '';
+}
+function flChip(name,url){
+var b=flBrandOf(url);
+return '<a class="fl-chip"'+(b?' data-b="'+b+'"':'')+' href="'+escapeAttr(url)+'" target="_blank" rel="noopener nofollow"'
++'><svg class="fl-ico" aria-hidden="true" focusable="false"><use href="#fli-'+(b||'link')+'"></use></svg>'
++'<span>'+escapeHTML(name)+'</span></a>';
+}
 function renderFriendLinks(){
 var box=document.getElementById('friendLinks');
 if(!box||!supabaseClient||IS_LOCAL_PREVIEW)return;
@@ -379,10 +394,7 @@ var rows=r.data.filter(function(f){
 return f&&f.name&&/^https?:\/\/[^\s]+$/i.test(String(f.url||'').trim());
 });
 if(!rows.length)return; // 全被过滤掉也保留兜底
-var html=rows.map(function(f,i){
-return '<a href="'+escapeAttr(String(f.url).trim())+'" target="_blank" rel="noopener">'+escapeHTML(f.name)+'</a>'+(i<rows.length-1?' | ':'');
-}).join('');
-box.innerHTML=html;
+box.innerHTML=rows.map(function(f){return flChip(String(f.name),String(f.url).trim());}).join('');
 }).catch(function(){});
 }catch(e){}
 }

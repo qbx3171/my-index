@@ -543,6 +543,28 @@ const NAV_GROUPS = [
 const NAV_ICONS = { 媒体工具: "🎬", 开发工具: "⚙", 办公软件: "📋", 实用工具: "🔧" };
 const navEsc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
+// 友链胶囊：与 assets/main.js 的 flBrandOf 保持一致，按域名给品牌图标（symbol 定义在 index.html 页脚）
+const FL_BRANDS = [
+  [/(^|\.)github\.com$/i, "github"],
+  [/(^|\.)v2ex\.com$/i, "v2ex"],
+  [/(^|\.)(oschina\.net|gitee\.com)$/i, "oschina"],
+  [/(^|\.)csdn\.net$/i, "csdn"],
+  [/(^|\.)zhihu\.com$/i, "zhihu"],
+  [/(^|\.)photoagent\.cn$/i, "photoagent"],
+];
+function flBrandOf(url) {
+  try {
+    const h = new URL(String(url)).hostname.replace(/^www\./i, "");
+    for (const [re, b] of FL_BRANDS) if (re.test(h)) return b;
+  } catch (e) {}
+  return "";
+}
+function flChipHtml(name, url) {
+  const u = navEsc(String(url).trim());
+  const b = flBrandOf(u);
+  return `<a class="fl-chip"${b ? ` data-b="${b}"` : ""} href="${u}" target="_blank" rel="noopener nofollow"><svg class="fl-ico" aria-hidden="true" focusable="false"><use href="#fli-${b || "link"}"></use></svg><span>${navEsc(name)}</span></a>`;
+}
+
 function buildSidebarNav(all) {
   const counts = new Map();
   for (const s of all) {
@@ -629,13 +651,10 @@ try {
   // 友情链接：库里有数据就覆盖静态兜底，让爬虫也抓到后台最新友链；无数据则保留 index.html 静态内容
   if (friendLinks.length) {
     const flHtml = friendLinks
-      .map(
-        (f, i) =>
-          `<a href="${f.url.replace(/"/g, "&quot;")}" target="_blank" rel="noopener">${f.name.replace(/</g, "&lt;")}</a>${i < friendLinks.length - 1 ? " | " : ""}`
-      )
+      .map((f) => flChipHtml(f.name, f.url))
       .join("");
     idx = idx.replace(
-      /(<span id="friendLinks">)[\s\S]*?(<\/span>)/,
+      /(<span id="friendLinks"[^>]*>)[\s\S]*?(<\/span>)/,
       (m, o, cl) => o + flHtml + cl
     );
     console.log(`友链静态同步：${friendLinks.length} 条`);
