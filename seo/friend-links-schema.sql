@@ -21,11 +21,13 @@ create index if not exists friend_links_active_sort_idx on public.friend_links(a
 
 alter table public.friend_links enable row level security;
 
--- 游客只读启用的友链
+-- 游客只读启用的友链（先删后建，重复执行不报错）
+drop policy if exists "friend_links_public_read" on public.friend_links;
 create policy "friend_links_public_read" on public.friend_links
   for select using (active = true);
 
--- 登录后台：全部权限
+-- 登录后台：全部权限（先删后建，重复执行不报错）
+drop policy if exists "friend_links_admin_all" on public.friend_links;
 create policy "friend_links_admin_all" on public.friend_links
   for all to authenticated using (true) with check (true);
 
