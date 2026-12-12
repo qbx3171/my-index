@@ -559,10 +559,17 @@ function flBrandOf(url) {
   } catch (e) {}
   return "";
 }
+// 有官方 logo 图的品牌：走站点内图片（与 assets/main.js 的 FL_LOGOS 保持一致）
+const FL_LOGOS = { photoagent: "/assets/friend-logos/photoagent.png" };
+function flIconHtml(b) {
+  if (b && FL_LOGOS[b])
+    return `<img class="fl-ico fl-ico-img" src="${FL_LOGOS[b]}" alt="" width="19" height="19" loading="lazy" decoding="async">`;
+  return `<svg class="fl-ico" aria-hidden="true" focusable="false"><use href="#fli-${b || "link"}"></use></svg>`;
+}
 function flChipHtml(name, url) {
   const u = navEsc(String(url).trim());
   const b = flBrandOf(u);
-  return `<a class="fl-chip"${b ? ` data-b="${b}"` : ""} href="${u}" target="_blank" rel="noopener nofollow"><svg class="fl-ico" aria-hidden="true" focusable="false"><use href="#fli-${b || "link"}"></use></svg><span>${navEsc(name)}</span></a>`;
+  return `<a class="fl-chip"${b ? ` data-b="${b}"` : ""} href="${u}" target="_blank" rel="noopener nofollow">${flIconHtml(b)}<span>${navEsc(name)}</span></a>`;
 }
 
 function buildSidebarNav(all) {

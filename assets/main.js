@@ -378,10 +378,16 @@ for(var i=0;i<FL_BRANDS.length;i++){if(FL_BRANDS[i][0].test(h))return FL_BRANDS[
 }catch(e){}
 return '';
 }
+/* 有官方 logo 图（非矢量）的品牌：直接用站点内图片，其余走 #fli-* 矢量图标 */
+var FL_LOGOS={photoagent:'/assets/friend-logos/photoagent.png'};
+function flIconHtml(b){
+if(b&&FL_LOGOS[b])return '<img class="fl-ico fl-ico-img" src="'+FL_LOGOS[b]+'" alt="" width="19" height="19" loading="lazy" decoding="async">';
+return '<svg class="fl-ico" aria-hidden="true" focusable="false"><use href="#fli-'+(b||'link')+'"></use></svg>';
+}
 function flChip(name,url){
 var b=flBrandOf(url);
 return '<a class="fl-chip"'+(b?' data-b="'+b+'"':'')+' href="'+escapeAttr(url)+'" target="_blank" rel="noopener nofollow"'
-+'><svg class="fl-ico" aria-hidden="true" focusable="false"><use href="#fli-'+(b||'link')+'"></use></svg>'
++'>'+flIconHtml(b)
 +'<span>'+escapeHTML(name)+'</span></a>';
 }
 function renderFriendLinks(){
