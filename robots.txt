@@ -1,8 +1,10 @@
 # 乐哲软件 robots.txt
-# 注意：本站在 Cloudflare 后面，CF 的「Managed robots.txt / AI Crawl Control」
-#       会在本文件前面自动插入一段托管内容，其中包含对 Baiduspider 的 Disallow: /。
-#       那段内容不在本文件里，必须到 Cloudflare 后台关闭开关才能去掉。
-#       改完用 `node seo/robots-lint.mjs` 验证：全部 ✓ 才算通过。
+# 2026-12-14 已解决：Cloudflare 的「Enable Bot Preference Sync」
+#   （AI Crawl Control → Preferences）会把一段托管内容 prepend 到本文件最前面，
+#   其中含 User-agent: Baiduspider + Disallow: /，与下方 Allow: / 冲突 →
+#   百度取最严规则，全站禁抓，收录长期只有 1 条。
+#   已在 CF 后台关闭该开关，线上 robots.txt 现为 1125 字节纯源站内容、9 组无冲突。
+#   任何时候用 `node seo/robots-lint.mjs` 复查，全部 ✓ 才算正常。
 
 User-agent: Baiduspider
 Allow: /
