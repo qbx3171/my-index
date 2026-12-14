@@ -9,12 +9,23 @@ function $(s,r){return (r||document).querySelector(s);}
 function $$(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s));}
 function esc(s){if(s==null)return '';var d=document.createElement('div');d.textContent=String(s);return d.innerHTML;}
 function escAttr(s){return esc(s).replace(/"/g,'&quot;');}
+/* 净化：优先 DOMPurify，缺失时用内置白名单清理（绝不能退化成转义，否则正文会显示成标签） */
 function clean(html){
   if(!html)return '';
   if(typeof DOMPurify!=='undefined'&&DOMPurify.sanitize){
-    try{return DOMPurify.sanitize(html,{FORBID_TAGS:['script','style','object','embed','form'],ALLOWED_URI_REGEXP:/^(?:(?:https?):\/\/|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i});}catch(e){}
+    try{return DOMPurify.sanitize(html,{FORBID_TAGS:['script','style','object','embed','form','input','button','iframe'],ADD_ATTR:['target']});}catch(e){}
   }
-  return esc(html);
+  var d=document.createElement('div');
+  d.innerHTML=String(html);
+  $$('script,style,object,embed,form,input,button,iframe,link,meta,svg',d).forEach(function(n){n.parentNode&&n.parentNode.removeChild(n);});
+  $$('*',d).forEach(function(el){
+    Array.prototype.slice.call(el.attributes).forEach(function(a){
+      var n=a.name.toLowerCase(),v=a.value||'';
+      if(n.indexOf('on')===0||n==='srcdoc'||n==='formaction'){el.removeAttribute(a.name);return;}
+      if((n==='href'||n==='src'||n==='xlink:href')&&/^\s*(javascript|data:text\/html)/i.test(v))el.removeAttribute(a.name);
+    });
+  });
+  return d.innerHTML;
 }
 function textOf(html){var d=document.createElement('div');d.innerHTML=clean(html);return (d.textContent||d.innerText||'').trim();}
 function ago(d){if(!d)return '刚刚';var diff=Math.max(0,Date.now()-new Date(d).getTime()),m=Math.floor(diff/6e4);if(m<1)return '刚刚';if(m<60)return m+'分钟前';var h=Math.floor(m/60);if(h<24)return h+'小时前';var day=Math.floor(h/24);if(day<7)return day+'天前';return new Date(d).toLocaleDateString('zh-CN');}
@@ -99,6 +110,17 @@ function openNotice(id){
   $('#cmNoticeModal').classList.add('open');
 }
 function closeNotice(){$('#cmNoticeModal').classList.remove('open');}
+/* 讨论详情 */
+function openDiscuss(id){
+  var x=(DS.discussions||[]).filter(function(d){return d.id===id;})[0];
+  if(!x){toast('讨论不存在或已删除','warning');return;}
+  var d=splitDisc(x.content||'');
+  $('#cmDiscussTitle').textContent=d.title||'社区讨论';
+  $('#cmDiscussBody').innerHTML=d.html||('<p>'+esc(d.text)+'</p>');
+  $('#cmDiscussMeta').innerHTML='<span class="cm-kind discuss">💭 讨论</span><span>👍 '+(x.likes||0)+'</span><span>'+ago(x.created_at)+'</span>';
+  $('#cmDiscussModal').classList.add('open');
+}
+function closeDiscuss(){$('#cmDiscussModal').classList.remove('open');}
 function updateStats(){
   var set=function(id,v){var el=$(id);if(el)el.textContent=v;};
   set('#statTut',DS.tutorials.length);set('#statQ',DS.questions.length);set('#statDis',DS.discussions.length);
@@ -115,13 +137,22 @@ function allItems(){
   var list=[];
   DS.tutorials.forEach(function(x){list.push({type:'tutorial',id:x.id,title:x.title,summary:x.summary||textOf(x.content||''),cat:x.category||'教程',meta:x.meta,views:x.views||0,likes:x.likes||0,time:x.created_at,cover:x.cover||null,raw:x});});
   DS.questions.forEach(function(x){list.push({type:'qa',id:x.id,title:x.title,summary:textOf(x.body||''),cat:x.category||'问答',answers:x.answers_count||0,votes:x.votes||0,pinned:x.is_pinned,featured:x.is_featured,time:x.created_at,raw:x});});
-  DS.discussions.forEach(function(x){list.push({type:'discuss',id:x.id,title:'软件讨论 · '+textOf(x.content||'').slice(0,24),summary:x.content||'',cat:'软件',likes:x.likes||0,time:x.created_at,raw:x});});
+  DS.discussions.forEach(function(x){var d=splitDisc(x.content||'');list.push({type:'discuss',id:x.id,title:d.title||('讨论 · '+d.text.slice(0,22)),summary:d.text,cat:x.software_id?'软件':'讨论',likes:x.likes||0,time:x.created_at,raw:x});});
   DS.software.forEach(function(x){list.push({type:'news',id:x.id,title:x.name,summary:x.description||'',cat:x.category||'软件',downloads:x.downloads||0,views:x.views||0,icon:x.icon_url||null,time:x.created_at,raw:x});});
   (DS.announcements||[]).forEach(function(x){list.push({type:'notice',id:x.id,title:cleanTitle(x.title)||'社区公告',summary:textOf(x.content||''),cat:'公告',time:x.created_at,raw:x});});
   list.sort(function(a,b){return new Date(b.time||0)-new Date(a.time||0);});
   return list;
 }
 function cleanTitle(t){return String(t||'').replace(/^#+\s*/,'').trim();}
+/* 讨论帖：首个标题标签作为标题，其余作为正文 */
+function splitDisc(html){
+  var d=document.createElement('div');
+  d.innerHTML=clean(html);
+  var h=d.querySelector('h1,h2,h3');
+  var title='';
+  if(h&&h.textContent.trim().length<=60){title=h.textContent.trim();h.parentNode&&h.parentNode.removeChild(h);}
+  return {title:title,html:d.innerHTML,text:(d.textContent||'').replace(/\s+/g,' ').trim()};
+}
 function kindLabel(t){return {tutorial:'📖 教程',qa:'💬 问答',discuss:'💭 讨论',news:'📢 资讯',notice:'📢 公告'}[t]||'内容';}
 function itemHref(it){
   if(it.type==='tutorial')return '/tutorial/'+it.id+'.html';
@@ -178,6 +209,7 @@ function bindCards(){
       var type=card.dataset.type,id=card.dataset.id;
       if(type==='qa')openDetail(id);
       else if(type==='notice')openNotice(id);
+      else if(type==='discuss')openDiscuss(id);
       else{var href=itemHref({type:type,id:id});if(href)window.open(href,'_blank');}
     });
   });
@@ -359,8 +391,6 @@ function setAuthMode(m){
 }
 function openLogin(){setAuthMode('login');$('#cmLoginModal').classList.add('open');}
 function closeLogin(){$('#cmLoginModal').classList.remove('open');}
-function openAsk(){if(!requireLogin())return;$('#cmAskModal').classList.add('open');}
-function closeAsk(){$('#cmAskModal').classList.remove('open');}
 function openAnswer(qid){$('#cmAnswerModal').classList.add('open');$('#cmAnswerModal').dataset.qid=qid;}
 function friendly(err){
   if(!err)return '操作失败';
@@ -374,8 +404,8 @@ function friendly(err){
   return err.message||'操作失败';
 }
 function bindModals(){
-  $('#cmNewBtn').onclick=openAsk;
-  $('#cmAskClose').onclick=closeAsk;$('#cmAskCancel').onclick=closeAsk;
+  if($('#cmDiscussClose'))$('#cmDiscussClose').onclick=closeDiscuss;
+  if($('#cmDiscussOk'))$('#cmDiscussOk').onclick=closeDiscuss;
   $('#cmAnswerClose').onclick=function(){$('#cmAnswerModal').classList.remove('open');};
   $('#cmAnswerCancel').onclick=function(){$('#cmAnswerModal').classList.remove('open');};
   $('#cmLoginClose').onclick=closeLogin;
@@ -415,23 +445,12 @@ function bindModals(){
       closeLogin();toast(mode==='register'?'注册成功，已自动登录':'登录成功','success');
     }).catch(function(err){btn.disabled=false;txt.textContent=label;authMsg(friendly(err));});
   });
-  $('#cmAskSubmit').onclick=function(){
-    var title=$('#cmAskTitle').value.trim(),cat=$('#cmAskCat').value;
-    var ed=$('#cmAskBody'),body=ed.innerHTML,bodyText=ed.innerText.trim();
-    if(!title||!bodyText||!cat){toast('标题、描述、分类都要填','warning');return;}
-    var btn=this;btn.disabled=true;btn.textContent='提交中…';
-    sb.from('questions').insert([{title:title,body:clean(body),category:cat,answers_count:0,votes:0,attachments:[]}]).then(function(r){
-      btn.disabled=false;btn.textContent='发布问题';
-      if(r.error){toast('发布失败：'+friendly(r.error),'error');return;}
-      closeAsk();$('#cmAskTitle').value='';$('#cmAskBody').innerHTML='';toast('发布成功！');addExp(5);loadAll();
-    });
-  };
   $('#cmAnswerSubmit').onclick=function(){
     var qid=$('#cmAnswerModal').dataset.qid;
     var ed=$('#cmAnswerBody'),body=ed.innerHTML,bodyText=ed.innerText.trim();
     if(!bodyText){toast('请填写回答内容','warning');return;}
     var btn=this;btn.disabled=true;btn.textContent='提交中…';
-    sb.from('answers').insert([{question_id:qid,body:clean(body),votes:0,attachments:[]}]).then(function(r){
+    sb.from('answers').insert([{question_id:qid,body:clean(body),votes:0}]).then(function(r){
       btn.disabled=false;btn.textContent='发布回答';
       if(r.error){toast('回答失败：'+friendly(r.error),'error');return;}
       $('#cmAnswerModal').classList.remove('open');$('#cmAnswerBody').innerHTML='';toast('回答成功！');addExp(5);
@@ -519,5 +538,16 @@ function applyFeedFromUrl(){
   }catch(e){}
 }
 
-applyTheme();bindTheme();bindModals();bindNav();bindCheckin();renderCheckin();initSb();applyFeedFromUrl();
+/* 发布页跳回时携带的提示 */
+function flash(){
+  try{
+    var raw=sessionStorage.getItem('cm_flash');
+    if(!raw)return;
+    sessionStorage.removeItem('cm_flash');
+    var o=JSON.parse(raw);
+    setTimeout(function(){toast(o.msg||'操作成功',o.type||'success');},500);
+  }catch(e){}
+}
+
+applyTheme();bindTheme();bindModals();bindNav();bindCheckin();renderCheckin();initSb();applyFeedFromUrl();flash();
 })();

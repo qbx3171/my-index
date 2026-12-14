@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light"><head><meta charset="UTF-8">
+<title>发布新内容 - 乐哲社区</title>
+<meta name="description" content="在乐哲社区发布提问或讨论，填写标题、选择分类、编辑正文，支持草稿自动保存与发布预览。">
+<meta name="robots" content="noindex,follow">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="canonical" href="https://www.lezhesoft.cn/community-new.html">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230077ff'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-size='40' font-family='Arial,sans-serif' font-weight='700' fill='white'%3E%E4%B9%90%3C/text%3E%3C/svg%3E">
+<script>if(location.protocol==="http:"&&/(^|\.)lezhesoft\.cn$/.test(location.hostname))location.replace("https://"+location.host+location.pathname+location.search+location.hash);</script>
+<link rel="stylesheet" href="/assets/community.css?v=20261214b">
+<script>
+/* Font Awesome 多 CDN 备份加载（与社区首页一致） */
+(function(){var urls=['https://cdn.bootcdn.net/ajax/libs/font-awesome/6.5.0/css/all.min.css','https://registry.npmmirror.com/@fortawesome/fontawesome-free/6.5.0/files/css/all.min.css','https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.0/css/all.min.css','https://unpkg.com/@fortawesome/fontawesome-free@6.5.0/css/all.min.css'];var i=0;function load(){if(i>=urls.length)return;var l=document.createElement('link');l.rel='stylesheet';l.href=urls[i++];l.onload=function(){};l.onerror=load;document.head.appendChild(l);}load();})();
+</script>
+<script src="/supabase.umd.js" defer></script>
+<script src="/assets/compose.js?v=20261214b" defer></script>
+</head>
+<body class="cp-page">
+
+<!-- 顶部导航 -->
+<header class="cm-topbar">
+  <div class="cm-topbar-inner">
+    <a class="cm-logo" href="/"><span class="mark">乐</span><span class="main">乐哲社区</span></a>
+    <nav class="cm-nav">
+      <a href="/">主站首页</a>
+      <a href="/community.html?feed=tutorial">安装教程</a>
+      <a href="/community.html?feed=qa">问答互助</a>
+    </nav>
+    <span class="cm-top-spacer"></span>
+    <button class="cm-icon-btn" id="headerThemeBtn" title="切换主题" aria-label="切换主题"><i class="fas fa-moon"></i></button>
+    <a href="/community.html" class="cm-back-home"><i class="fas fa-arrow-left"></i> 返回社区</a>
+    <div class="cm-user" id="cmUser"><button class="btn btn-sm btn-primary" id="cmLogin">登录 / 注册</button></div>
+  </div>
+</header>
+
+<div class="cp-wrap">
+  <nav class="cp-crumb">
+    <a href="/community.html"><i class="fas fa-house"></i> 乐哲社区</a>
+    <i class="fas fa-angle-right"></i>
+    <span>发布新内容</span>
+  </nav>
+
+  <!-- 未登录门禁 -->
+  <div class="cp-gate" id="cpGate" hidden>
+    <div class="cp-gate-card">
+      <div class="cp-gate-ico"><i class="fas fa-pen-nib"></i></div>
+      <h2>登录后即可发布</h2>
+      <p>注册一个账号，就能向社区提问、分享经验、回答别人的问题，还能累计成长值。</p>
+      <div class="cp-gate-actions">
+        <button class="cp-submit" id="cpGateLogin"><i class="fas fa-right-to-bracket"></i> 登录 / 注册</button>
+        <a class="cp-ghost" href="/community.html">先逛逛社区</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- 编辑器 -->
+  <div class="cp-grid" id="cpComposer" hidden>
+    <main class="cp-main">
+      <div class="cp-card">
+        <div class="cp-card-head">
+          <div>
+            <h1>发布新内容</h1>
+            <p class="cp-card-sub">认真描述，更容易得到靠谱的回复</p>
+          </div>
+          <div class="cp-save" id="cpSaveState"><i class="fas fa-cloud"></i><span>草稿自动保存</span></div>
+        </div>
+
+        <!-- 发布类型 -->
+        <div class="cp-field cp-field-first">
+          <label>发布类型 <em>*</em></label>
+          <div class="cp-types" id="cpTypes">
+            <button type="button" class="cp-type active" data-type="qa">
+              <span class="cp-type-ico qa"><i class="fas fa-circle-question"></i></span>
+              <span class="cp-type-txt"><b>提问求助</b><small>遇到问题，请社区帮忙看看</small></span>
+              <span class="cp-type-check"><i class="fas fa-check"></i></span>
+            </button>
+            <button type="button" class="cp-type" data-type="discuss">
+              <span class="cp-type-ico discuss"><i class="fas fa-comments"></i></span>
+              <span class="cp-type-txt"><b>经验讨论</b><small>分享心得、聊聊用法与技巧</small></span>
+              <span class="cp-type-check"><i class="fas fa-check"></i></span>
+            </button>
+          </div>
+          <p class="cp-hint" id="cpTypeHint">提问会出现在「问答」频道，可以被人回答、点赞。</p>
+        </div>
+
+        <!-- 标题 -->
+        <div class="cp-field">
+          <label for="cpTitle">标题 <em>*</em></label>
+          <div class="cp-title-wrap">
+            <input type="text" id="cpTitle" maxlength="60" autocomplete="off" placeholder="一句话概括：什么软件 + 什么现象">
+            <span class="cp-count" id="cpTitleCount">0/60</span>
+          </div>
+          <p class="cp-hint">5–40 字最佳，例如：PS 2026 打开提示「无法加载增效工具」怎么办？</p>
+        </div>
+
+        <!-- 分类 -->
+        <div class="cp-field">
+          <label>选择分类 <em>*</em></label>
+          <div class="cp-chips" id="cpCats">
+            <button type="button" data-cat="设计"><i class="fas fa-palette"></i> 设计</button>
+            <button type="button" data-cat="开发"><i class="fas fa-code"></i> 开发</button>
+            <button type="button" data-cat="办公"><i class="fas fa-briefcase"></i> 办公</button>
+            <button type="button" data-cat="媒体"><i class="fas fa-film"></i> 媒体</button>
+            <button type="button" data-cat="实用"><i class="fas fa-wrench"></i> 实用</button>
+            <button type="button" data-cat="图像处理"><i class="fas fa-image"></i> 图像处理</button>
+            <button type="button" data-cat="其他"><i class="fas fa-ellipsis"></i> 其他</button>
+          </div>
+        </div>
+
+        <!-- 正文 -->
+        <div class="cp-field">
+          <label>正文 <em>*</em></label>
+          <div class="cp-editor">
+            <div class="cp-tools" id="cpTools">
+              <button type="button" data-cmd="bold" title="粗体 Ctrl+B"><i class="fas fa-bold"></i></button>
+              <button type="button" data-cmd="italic" title="斜体 Ctrl+I"><i class="fas fa-italic"></i></button>
+              <button type="button" data-cmd="underline" title="下划线 Ctrl+U"><i class="fas fa-underline"></i></button>
+              <button type="button" data-cmd="strikeThrough" title="删除线"><i class="fas fa-strikethrough"></i></button>
+              <span class="cp-tool-sep"></span>
+              <button type="button" data-cmd="h2" title="大标题"><b>H2</b></button>
+              <button type="button" data-cmd="h3" title="小标题"><b>H3</b></button>
+              <button type="button" data-cmd="p" title="正文段落"><i class="fas fa-paragraph"></i></button>
+              <span class="cp-tool-sep"></span>
+              <button type="button" data-cmd="insertUnorderedList" title="无序列表"><i class="fas fa-list-ul"></i></button>
+              <button type="button" data-cmd="insertOrderedList" title="有序列表"><i class="fas fa-list-ol"></i></button>
+              <button type="button" data-cmd="formatBlock:blockquote" title="引用"><i class="fas fa-quote-left"></i></button>
+              <button type="button" data-cmd="code" title="代码块"><i class="fas fa-code"></i></button>
+              <span class="cp-tool-sep"></span>
+              <button type="button" data-cmd="createLink" title="插入链接"><i class="fas fa-link"></i></button>
+              <button type="button" data-cmd="insertImage" title="插入图片链接"><i class="fas fa-image"></i></button>
+              <span class="cp-tool-sep"></span>
+              <button type="button" data-cmd="undo" title="撤销"><i class="fas fa-rotate-left"></i></button>
+              <button type="button" data-cmd="redo" title="重做"><i class="fas fa-rotate-right"></i></button>
+            </div>
+            <div class="cp-content" id="cpBody" contenteditable="true" role="textbox" aria-multiline="true"
+              data-ph="把情况说清楚：&#10;· 用的什么软件 / 什么系统版本&#10;· 报错长什么样（可以直接粘贴报错文字）&#10;· 你试过哪些方法、结果如何"></div>
+            <div class="cp-editor-foot">
+              <span id="cpWordCount">0 字</span>
+              <span class="cp-kbd-tip"><kbd>Ctrl</kbd><span>+</span><kbd>Enter</kbd> 快速发布</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="cp-actions">
+          <button type="button" class="cp-ghost" id="cpDraftBtn"><i class="fas fa-floppy-disk"></i> 存草稿</button>
+          <button type="button" class="cp-ghost" id="cpPreviewBtn"><i class="fas fa-eye"></i> 预览</button>
+          <button type="button" class="cp-submit" id="cpPublishBtn"><i class="fas fa-paper-plane"></i> 发布</button>
+        </div>
+      </div>
+    </main>
+
+    <aside class="cp-side">
+      <div class="cp-side-card cp-draft-card" id="cpDraftCard" hidden>
+        <h3><i class="fas fa-clock-rotate-left"></i> 当前草稿</h3>
+        <p class="cp-draft-title" id="cpDraftTitle">—</p>
+        <div class="cp-draft-foot">
+          <span id="cpDraftTime">—</span>
+          <button type="button" id="cpDraftClear">删除</button>
+        </div>
+      </div>
+
+      <div class="cp-side-card">
+        <h3><i class="fas fa-shield-halved"></i> 发帖须知</h3>
+        <ol class="cp-rules">
+          <li>提问前先搜索，避免重复发帖</li>
+          <li>标题写清「什么软件、什么现象」</li>
+          <li>附上系统版本与报错信息，更容易被解决</li>
+          <li>禁止发布破解、激活码与引流广告</li>
+          <li>文明交流，恶意或违规内容将被删除</li>
+        </ol>
+      </div>
+
+      <div class="cp-side-card">
+        <h3><i class="fas fa-lightbulb"></i> 高质量提问长这样</h3>
+        <div class="cp-sample">
+          <b>标题</b>
+          <p>Premiere 2026 导出 4K 视频卡在 99% 不动</p>
+          <b>正文</b>
+          <p>环境：Win11 / RTX3060 / PR 2026<br>现象：导出 4K H.264 卡在 99%，CPU 占用掉到 5%<br>已试：换用 H.265、关闭硬件加速，均无效</p>
+        </div>
+      </div>
+
+      <div class="cp-side-card cp-side-soft">
+        <h3><i class="fas fa-circle-info"></i> 发布到哪里</h3>
+        <p class="cp-soft-txt" id="cpWhere">提问 → 社区「问答」频道；讨论 → 社区「讨论」频道。</p>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<footer class="cm-footer">
+  <div><a href="/">乐哲软件</a> · <a href="/community.html">社区</a> · <a href="/all.html">软件库</a></div>
+  <p>© 2026 乐哲软件 · 让好软件被更好地使用</p>
+</footer>
+
+<!-- 预览弹窗 -->
+<div class="cm-modal" id="cpPreviewModal">
+  <div class="cm-modal-box cp-preview-box">
+    <div class="cm-modal-head"><h3><i class="fas fa-eye"></i> 发布预览</h3><button class="cm-close" id="cpPreviewClose">×</button></div>
+    <article class="cp-preview">
+      <div class="cp-preview-meta"><span class="cp-preview-kind" id="cpPreKind">💬 问答</span><span id="cpPreCat">分类</span><span id="cpPreTime">刚刚</span></div>
+      <h1 id="cpPreTitle">标题</h1>
+      <div class="cp-preview-body" id="cpPreBody"></div>
+    </article>
+    <div class="cm-modal-foot"><button class="btn" id="cpPreviewBack">继续编辑</button><button class="cp-submit cp-submit-sm" id="cpPreviewPublish"><i class="fas fa-paper-plane"></i> 确认发布</button></div>
+  </div>
+</div>
+
+<!-- 登录 / 注册弹窗 -->
+<div class="cm-modal" id="cmLoginModal">
+  <div class="cm-modal-box cm-auth-box">
+    <button class="cm-close cm-auth-close" id="cmLoginClose" aria-label="关闭">×</button>
+    <div class="cm-auth-head">
+      <div class="cm-auth-logo"><i class="fas fa-comment-dots"></i></div>
+      <h3 id="cmAuthTitle">欢迎回来</h3>
+      <p id="cmAuthSub">登录乐哲社区，参与讨论与互助</p>
+    </div>
+    <div class="cm-auth-tabs" role="tablist">
+      <button type="button" class="cm-auth-tab active" data-authmode="login" role="tab" aria-selected="true">登录</button>
+      <button type="button" class="cm-auth-tab" data-authmode="register" role="tab" aria-selected="false">注册账号</button>
+    </div>
+    <form class="cm-auth-form" id="cmAuthForm" novalidate>
+      <label class="cm-auth-field">
+        <i class="fas fa-envelope"></i>
+        <input type="email" id="cmAuthEmail" placeholder="邮箱地址" autocomplete="email" inputmode="email">
+      </label>
+      <label class="cm-auth-field">
+        <i class="fas fa-lock"></i>
+        <input type="password" id="cmAuthPw" placeholder="密码（至少 6 位）" autocomplete="current-password">
+        <button type="button" class="cm-auth-eye" id="cmAuthEye" aria-label="显示密码" tabindex="-1"><i class="fas fa-eye"></i></button>
+      </label>
+      <input type="hidden" id="cmAuthMode" value="login">
+      <p class="cm-auth-msg" id="cmAuthMsg"></p>
+      <button type="submit" class="cm-auth-submit" id="cmAuthSubmit"><span id="cmAuthBtnText">登录</span></button>
+      <div class="cm-auth-alt" id="cmAuthAlt">还没有账号？<button type="button" id="cmAuthSwitch">立即注册</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="cm-toast" id="cmToast"></div>
+</body></html>

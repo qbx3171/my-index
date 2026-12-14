@@ -8,13 +8,13 @@
 <link rel="canonical" href="https://www.lezhesoft.cn/community.html">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230077ff'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-size='40' font-family='Arial,sans-serif' font-weight='700' fill='white'%3E%E4%B9%90%3C/text%3E%3C/svg%3E">
 <script>if(location.protocol==="http:"&&/(^|\.)lezhesoft\.cn$/.test(location.hostname))location.replace("https://"+location.host+location.pathname+location.search+location.hash);</script>
-<link rel="stylesheet" href="/assets/community.css">
+<link rel="stylesheet" href="/assets/community.css?v=20261214b">
 <script>
 /* Font Awesome 多 CDN 备份加载（与首页一致） */
 (function(){var urls=['https://cdn.bootcdn.net/ajax/libs/font-awesome/6.5.0/css/all.min.css','https://registry.npmmirror.com/@fortawesome/fontawesome-free/6.5.0/files/css/all.min.css','https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.0/css/all.min.css','https://unpkg.com/@fortawesome/fontawesome-free@6.5.0/css/all.min.css'];var i=0;function load(){if(i>=urls.length)return;var l=document.createElement('link');l.rel='stylesheet';l.href=urls[i++];l.onload=function(){};l.onerror=load;document.head.appendChild(l);}load();})();
 </script>
 <script src="/supabase.umd.js" defer></script>
-<script src="/assets/community.js" defer></script>
+<script src="/assets/community.js?v=20261214b" defer></script>
 </head>
 <body>
 
@@ -26,6 +26,7 @@
       <a href="/">主站首页</a>
       <a href="/community.html?feed=tutorial">安装教程</a>
       <a href="/community.html?feed=qa">问答互助</a>
+      <a href="/community-new.html">发布内容</a>
     </nav>
     <span class="cm-top-spacer"></span>
     <button class="cm-icon-btn" id="headerThemeBtn" title="切换主题" aria-label="切换主题"><i class="fas fa-moon"></i></button>
@@ -87,7 +88,7 @@
         </div>
         <div class="cm-feed-tools">
           <div class="cm-search"><i class="fas fa-magnifying-glass"></i><input type="text" id="cmSearchInput" placeholder="搜索教程、问答、讨论…"></div>
-          <button class="btn btn-primary" id="cmNewBtn"><i class="fas fa-plus"></i> 我要提问</button>
+          <a class="btn btn-primary" id="cmNewBtn" href="/community-new.html"><i class="fas fa-pen-to-square"></i> 我要发布</a>
         </div>
       </div>
 
@@ -151,27 +152,13 @@
   <p>© 2026 乐哲软件 · 让好软件被更好地使用</p>
 </footer>
 
-<!-- 提问弹窗 -->
-<div class="cm-modal" id="cmAskModal">
-  <div class="cm-modal-box">
-    <div class="cm-modal-head"><h3>✍️ 提出你的问题</h3><button class="cm-close" id="cmAskClose">×</button></div>
-    <div class="cm-field"><label>问题标题 *</label><input type="text" id="cmAskTitle" placeholder="一句话说清问题，如：PS 2026 启动提示授权失败"></div>
-    <div class="cm-field"><label>分类 *</label>
-      <select id="cmAskCat"><option value="">请选择分类</option><option>设计</option><option>开发</option><option>办公</option><option>媒体</option><option>实用</option></select>
-    </div>
-    <div class="cm-field"><label>详细描述 *</label>
-      <div class="cm-editor">
-        <div class="cm-editor-tools">
-          <button type="button" data-cmd="bold" title="粗体"><b>B</b></button>
-          <button type="button" data-cmd="italic" title="斜体"><i>I</i></button>
-          <button type="button" data-cmd="underline" title="下划线"><u>U</u></button>
-          <button type="button" data-cmd="insertUnorderedList" title="列表">☰</button>
-          <button type="button" data-cmd="createLink" title="链接">🔗</button>
-        </div>
-        <div class="cm-editor-content" id="cmAskBody" contenteditable="true" data-ph="说明系统环境、问题表现、已尝试的方法，越详细越容易得到解答…"></div>
-      </div>
-    </div>
-    <div class="cm-modal-foot"><button class="btn" id="cmAskCancel">取消</button><button class="btn btn-primary" id="cmAskSubmit">发布问题</button></div>
+<!-- 讨论详情弹窗 -->
+<div class="cm-modal" id="cmDiscussModal">
+  <div class="cm-modal-box cm-discuss-box">
+    <div class="cm-modal-head"><h3 id="cmDiscussTitle">讨论</h3><button class="cm-close" id="cmDiscussClose">×</button></div>
+    <div class="cm-discuss-meta" id="cmDiscussMeta"></div>
+    <div class="cm-discuss-body" id="cmDiscussBody"></div>
+    <div class="cm-modal-foot"><button class="btn" id="cmDiscussOk">关闭</button><a class="btn btn-primary" href="/community-new.html?type=discuss">我也来聊聊</a></div>
   </div>
 </div>
 
