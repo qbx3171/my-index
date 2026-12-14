@@ -1,10 +1,59 @@
+# 乐哲软件 robots.txt
+# 注意：本站在 Cloudflare 后面，CF 的「Managed robots.txt / AI Crawl Control」
+#       会在本文件前面自动插入一段托管内容，其中包含对 Baiduspider 的 Disallow: /。
+#       那段内容不在本文件里，必须到 Cloudflare 后台关闭开关才能去掉。
+#       改完用 `node seo/robots-lint.mjs` 验证：全部 ✓ 才算通过。
+
 User-agent: Baiduspider
+Allow: /
+Disallow: /admin/
+Disallow: /admin.html
+Disallow: /cdn-cgi/
+Clean-param: ref /
+
+User-agent: Baiduspider-image
+Allow: /
+Disallow: /admin/
+Disallow: /cdn-cgi/
+
+User-agent: Googlebot
+Allow: /
+Disallow: /admin/
+Disallow: /admin.html
+Disallow: /cdn-cgi/
+
+User-agent: bingbot
+Allow: /
+Disallow: /admin/
+Disallow: /admin.html
+Disallow: /cdn-cgi/
+
+User-agent: 360Spider
+Allow: /
+Disallow: /admin/
+Disallow: /admin.html
+Disallow: /cdn-cgi/
+
+User-agent: Sogou web spider
+Allow: /
+Disallow: /admin/
+Disallow: /admin.html
+Disallow: /cdn-cgi/
+
+User-agent: YisouSpider
+Allow: /
+Disallow: /admin/
+Disallow: /admin.html
+Disallow: /cdn-cgi/
+
+User-agent: Bytespider
 Allow: /
 Disallow: /admin/
 Disallow: /admin.html
 Disallow: /cdn-cgi/
 
 User-agent: *
+Allow: /
 Disallow: /admin/
 Disallow: /admin.html
 Disallow: /cdn-cgi/
