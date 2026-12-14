@@ -8,13 +8,13 @@
 <link rel="canonical" href="https://www.lezhesoft.cn/community.html">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230077ff'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-size='40' font-family='Arial,sans-serif' font-weight='700' fill='white'%3E%E4%B9%90%3C/text%3E%3C/svg%3E">
 <script>if(location.protocol==="http:"&&/(^|\.)lezhesoft\.cn$/.test(location.hostname))location.replace("https://"+location.host+location.pathname+location.search+location.hash);</script>
-<link rel="stylesheet" href="/assets/community.css?v=20261214j">
+<link rel="stylesheet" href="/assets/community.css?v=20261214k">
 <script>
 /* Font Awesome 多 CDN 备份加载（与首页一致） */
 (function(){var urls=['https://cdn.bootcdn.net/ajax/libs/font-awesome/6.5.0/css/all.min.css','https://registry.npmmirror.com/@fortawesome/fontawesome-free/6.5.0/files/css/all.min.css','https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.0/css/all.min.css','https://unpkg.com/@fortawesome/fontawesome-free@6.5.0/css/all.min.css'];var i=0;function load(){if(i>=urls.length)return;var l=document.createElement('link');l.rel='stylesheet';l.href=urls[i++];l.onload=function(){};l.onerror=load;document.head.appendChild(l);}load();})();
 </script>
 <script src="/supabase.umd.js" defer></script>
-<script src="/assets/community.js?v=20261214j" defer></script>
+<script src="/assets/community.js?v=20261214k" defer></script>
 </head>
 <body>
 
@@ -176,7 +176,7 @@
           <button type="button" class="cm-act" id="cmActShare"><i class="fas fa-share"></i> 分享</button>
           <button type="button" class="cm-act" id="cmActFav"><i class="far fa-star"></i> 收藏</button>
         </div>
-        <div class="cm-reply-head">
+        <div class="cm-reply-head" id="cmReplyHead">
           <h4 class="cm-reply-head-title"><b id="cmReplyCount">0</b> 条评论</h4>
           <button type="button" class="cm-reply-sort" id="cmReplySort" aria-label="切换评论排序">按时间 <i class="fas fa-angle-down"></i></button>
         </div>
@@ -192,11 +192,8 @@
       <div class="cm-reply-editor">
         <div class="cm-reply-ava" id="cmReplyAvatar"><i class="fas fa-user"></i></div>
         <div class="cm-reply-field">
-          <div class="cm-reply-input" id="cmReplyInput" contenteditable="true" role="textbox" aria-label="回复内容" data-ph="写下你的评论…"></div>
-          <div class="cm-reply-bar">
-            <span class="cm-reply-tip" id="cmReplyTip">Ctrl + Enter 发送</span>
-            <button type="button" class="cm-send" id="cmReplySend">发布</button>
-          </div>
+          <div class="cm-reply-input" id="cmReplyInput" contenteditable="true" role="textbox" aria-label="回复内容" data-ph="写下你的评论…" spellcheck="false"></div>
+          <button type="button" class="cm-send" id="cmReplySend" title="Ctrl + Enter 发送">发布</button>
         </div>
       </div>
     </div>
