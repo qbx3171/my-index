@@ -208,10 +208,16 @@ function onReady(){
 function renderUser(){
   var box=$('#cmUser');
   if(me){
-    var email=me.email||me.phone||'用户';
-    var ch=email.charAt(0).toUpperCase();
-    box.innerHTML='<span class="cm-avatar">'+esc(ch)+'</span><span class="cm-uname">'+esc(email.split('@')[0])+'</span><button class="btn btn-sm" id="cmLogout">退出</button>';
+    var label=userName(me.id);
+    box.innerHTML='<span class="cm-avatar" id="cmUserAva">'+avInner(me.id)+'</span><span class="cm-uname">'+esc(label)+'</span><button class="btn btn-sm" id="cmLogout">退出</button>';
     $('#cmLogout').onclick=function(){sb.auth.signOut().then(function(){toast('已退出');loadAll();});};
+    loadProfiles([me.id]).then(function(){
+      if(!me)return;
+      var a=$('#cmUserAva');if(a)a.innerHTML=avInner(me.id);
+      var u=$('.cm-uname',box);if(u)u.textContent=userName(me.id);
+      var who=$('#cmAnsWho');if(who)who.textContent='当前身份：'+userName(me.id);
+      updateReplyComposer();
+    });
   }else{
     box.innerHTML='<button class="btn btn-sm btn-primary" id="cmLogin">登录 / 注册</button>';
     $('#cmLogin').onclick=openLogin;
@@ -353,7 +359,7 @@ function openNotice(id){
 }
 function closeNotice(){closeModal('#cmNoticeModal');}
 /* ---------- 讨论详情 + 评论区 ---------- */
-var profileMap={}, replyTarget=null;
+var profileMap={}, replyTarget=null, replySort='time', curDiscussAuthor=null;
 function userName(uid){
   if(!uid)return '匿名用户';
   var p=profileMap[String(uid)];
@@ -364,6 +370,43 @@ function userName(uid){
   if(me&&me.id===uid){var e=me.email||me.phone||'';if(e)return e.split('@')[0];}
   return '用户'+String(uid).slice(0,4);
 }
+/* 头像：优先 profiles.avatar_url，缺图时统一灰色人形（不用字母数字，避免出现「2」这种怪头像） */
+function imgUrl(u){
+  u=String(u||'').trim();
+  if(!u)return '';
+  if(/^(https?:|data:|blob:)/i.test(u))return u;
+  if(u.indexOf('//')===0)return 'https:'+u;
+  if(u.charAt(0)==='/')return location.origin+u;
+  return location.origin+'/'+u;
+}
+function avInner(uid){
+  var p=profileMap[String(uid||'')]||{},url=imgUrl(p.avatar_url);
+  return (url?'<img src="'+escAttr(url)+'" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">':'')+
+    '<i class="fas fa-user" aria-hidden="true"></i>';
+}
+function fmtTime(d){
+  if(!d)return '';
+  var t=new Date(d);if(isNaN(t.getTime()))return '';
+  var p=function(n){return (n<10?'0':'')+n;};
+  var same=t.getFullYear()===new Date().getFullYear();
+  return (same?'':t.getFullYear()+'-')+p(t.getMonth()+1)+'-'+p(t.getDate())+' '+p(t.getHours())+':'+p(t.getMinutes());
+}
+function favList(){try{var a=JSON.parse(localStorage.getItem('cm_fav')||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
+function isFav(id){return !!id&&favList().indexOf(String(id))>=0;}
+function paintFavBtn(){
+  var b=$('#cmActFav');if(!b)return;
+  var on=isFav(curDiscussId);
+  b.innerHTML='<i class="'+(on?'fas':'far')+' fa-star"></i> '+(on?'已收藏':'收藏');
+  b.classList.toggle('on',on);
+}
+function toggleFav(){
+  if(!curDiscussId){toast('讨论还没打开','warning');return;}
+  var a=favList(),k=String(curDiscussId),i=a.indexOf(k);
+  if(i>=0){a.splice(i,1);toast('已取消收藏');}else{a.push(k);toast('已收藏，可在浏览器里找回');}
+  try{localStorage.setItem('cm_fav',JSON.stringify(a));}catch(e){}
+  paintFavBtn();
+}
+
 function loadProfiles(ids){
   var need=(ids||[]).filter(function(id){return id&&!profileMap[String(id)];});
   if(!need.length||!sb)return Promise.resolve();
@@ -398,21 +441,21 @@ function replyCountMap(){
   });
   return map;
 }
-function replyItem(r,floor,depth,parent){
+function replyItem(r,depth,parent){
   var name=userName(r.user_id);
-  var p=profileMap[String(r.user_id)]||{};
-  var av=p.avatar_url?'<img src="'+escAttr(p.avatar_url)+'" alt="">':esc((name.charAt(0)||'友').toUpperCase());
-  return '<div class="cm-reply'+(depth?' cm-reply-sub':'')+'" data-reply="'+escAttr(r.id)+'">'+
-    '<div class="cm-reply-ava">'+av+'</div>'+
+  var isSub=!!depth;
+  return '<div class="cm-reply'+(isSub?' cm-reply-sub':'')+'" data-reply="'+escAttr(r.id)+'">'+
+    '<div class="cm-reply-ava">'+avInner(r.user_id)+'</div>'+
     '<div class="cm-reply-main">'+
-      '<b class="cm-reply-name">'+esc(name)+'</b>'+
-      '<div class="cm-reply-body">'+
-        (depth&&parent?'<span class="cm-reply-to">回复 <b>'+esc(userName(parent.user_id))+'</b>：</span>':'')+
-        clean(r.content)+
+      '<div class="cm-reply-name">'+esc(name)+
+        (curDiscussAuthor&&String(r.user_id)===String(curDiscussAuthor)?'<span class="cm-reply-badge">作者</span>':'')+
+        (isSub&&parent?'<span class="cm-reply-tag"> 回复 </span><b>'+esc(userName(parent.user_id))+'</b>':'')+
       '</div>'+
+      '<div class="cm-reply-body">'+clean(r.content)+'</div>'+
       '<div class="cm-reply-ops">'+
-        '<span class="cm-reply-time">'+ago(r.created_at)+'</span>'+
+        '<span class="cm-reply-time">'+fmtTime(r.created_at)+'</span>'+
         '<button type="button" data-rreply="'+escAttr(r.id)+'">回复</button>'+
+        '<span class="cm-reply-like"><i class="far fa-thumbs-up"></i>'+(r.likes>0?(' '+r.likes):'')+'</span>'+
       '</div>'+
     '</div></div>';
 }
@@ -421,7 +464,7 @@ function renderReplies(postId){
   var all=descendantsOf(postId);
   var cnt=$('#cmReplyCount');if(cnt)cnt.textContent=all.length;
   if(!all.length){
-    box.innerHTML='<div class="cm-reply-empty"><span>还没有评论，</span>'+
+    box.innerHTML='<div class="cm-reply-empty">还没有评论，'+
       '<button type="button" class="cm-empty-btn" data-focus-reply="1">来说两句</button></div>';
     var eb=$('[data-focus-reply]',box);
     if(eb)eb.onclick=function(){
@@ -433,11 +476,22 @@ function renderReplies(postId){
   }
   var byParent={};
   all.forEach(function(r){var k=String(r.parent_id);(byParent[k]=byParent[k]||[]).push(r);});
-  var floor=0,html='';
-  (byParent[String(postId)]||[]).forEach(function(r){
-    floor++;
-    html+=replyItem(r,floor,0,null);
-    (byParent[String(r.id)]||[]).forEach(function(c){html+=replyItem(c,0,1,r);});
+  var timeAsc=function(a,b){return new Date(a.created_at||0)-new Date(b.created_at||0);};
+  var tops=(byParent[String(postId)]||[]).slice();
+  if(replySort==='hot'){
+    tops.sort(function(a,b){
+      var d=descendantsOf(b.id).length-descendantsOf(a.id).length;
+      if(d)return d;
+      var l=(b.likes||0)-(a.likes||0);
+      return l||timeAsc(a,b);
+    });
+  }else{
+    tops.sort(timeAsc);
+  }
+  var html='';
+  tops.forEach(function(r){
+    html+=replyItem(r,0,null);
+    (byParent[String(r.id)]||[]).slice().sort(timeAsc).forEach(function(c){html+=replyItem(c,1,r);});
   });
   box.innerHTML=html;
   $$('[data-rreply]',box).forEach(function(btn){
@@ -448,7 +502,7 @@ function renderReplies(postId){
       if(!r)return;
       replyTarget={id:r.id,name:userName(r.user_id)};
       updateReplyTarget();
-      var ed=$('#cmReplyInput');if(ed){ed.focus();}
+      var ed=$('#cmReplyInput');if(ed)ed.focus();
     });
   });
 }
@@ -469,16 +523,10 @@ function updateReplyTarget(){
 function updateReplyComposer(){
   var av=$('#cmReplyAvatar'),tip=$('#cmReplyTip');
   if(av){
-    if(me){
-      var nm=userName(me.id);
-      av.textContent=(nm.charAt(0)||'我').toUpperCase();
-      av.classList.remove('guest');
-    }else{
-      av.textContent='游';
-      av.classList.add('guest');
-    }
+    av.innerHTML=me?avInner(me.id):'<i class="fas fa-user" aria-hidden="true"></i>';
+    av.classList.toggle('guest',!me);
   }
-  if(tip)tip.textContent=me?'Ctrl + Enter 发送':'登录后可评论 · Ctrl + Enter 发送';
+  if(tip)tip.textContent=me?'Ctrl + Enter 发送':'登录后参与评论 · Ctrl + Enter 发送';
 }
 function fillDiscuss(x){
   var d=splitDisc(x.content||'');
@@ -486,12 +534,11 @@ function fillDiscuss(x){
   var body=$('#cmDiscussBody');
   if(body)body.innerHTML=d.html||'<p class="cm-discuss-empty">该帖只有标题，暂无更多正文。</p>';
   var n=descendantsOf(String(x.id)).length;
-  var name=userName(x.user_id),pf=profileMap[String(x.user_id)]||{};
-  var ava=pf.avatar_url?'<img src="'+escAttr(pf.avatar_url)+'" alt="">':esc((name.charAt(0)||'友').toUpperCase());
+  var name=userName(x.user_id);
   var meta=$('#cmDiscussMeta');
   if(meta)meta.innerHTML=
-    '<span class="cm-d-author"><span class="cm-d-ava">'+ava+'</span><b>'+esc(name)+'</b></span>'+
-    '<span class="cm-d-time">'+ago(x.created_at)+'</span>';
+    '<span class="cm-d-author"><span class="cm-d-ava">'+avInner(x.user_id)+'</span><b>'+esc(name)+'</b></span>'+
+    '<span class="cm-d-time">'+fmtTime(x.created_at)+'</span>';
   var lk=$('#cmActLike');if(lk)lk.textContent=x.likes||0;
   var cm=$('#cmActCmt');if(cm)cm.textContent=n;
   var cnt=$('#cmReplyCount');if(cnt)cnt.textContent=n;
@@ -510,21 +557,24 @@ function openDiscuss(id){
   var x=(DS.discussions||[]).filter(function(d){return String(d.id)===String(id);})[0];
   if(!x){toast('讨论不存在或已删除','warning');return;}
   curDiscussId=String(id);
+  curDiscussAuthor=x.user_id||null;
   replyTarget=null;updateReplyTarget();
   var ed=$('#cmReplyInput');if(ed)ed.innerHTML='';
   fillDiscuss(x);
   updateReplyComposer();
+  paintFavBtn();
   openModal('#cmDiscussModal');
   renderReplies(String(id));
-  var ids=[x.user_id].concat(descendantsOf(String(id)).map(function(r){return r.user_id;})).filter(Boolean);
+  var ids=[x.user_id,me?me.id:null].concat(descendantsOf(String(id)).map(function(r){return r.user_id;})).filter(Boolean);
   loadProfiles(ids).then(function(){
     if(curDiscussId!==String(id))return;
     renderReplies(String(id));
     fillDiscuss(x);
+    updateReplyComposer();
   });
   var sc=$('.cm-discuss-scroll');if(sc)sc.scrollTop=0;
 }
-function closeDiscuss(){curDiscussId=null;replyTarget=null;closeModal('#cmDiscussModal');}
+function closeDiscuss(){curDiscussId=null;curDiscussAuthor=null;replyTarget=null;closeModal('#cmDiscussModal');}
 function sendReply(){
   var post=(DS.discussions||[]).filter(function(d){return String(d.id)===String(curDiscussId);})[0];
   if(!post){toast('帖子已失效，请刷新后重试','warning');return;}
@@ -1044,10 +1094,18 @@ function bindModals(){
   if($('#cmDiscussOk'))$('#cmDiscussOk').onclick=closeDiscuss;
   var cl=$('#cmActShare');
   if(cl)cl.onclick=shareDiscuss;
+  var fb=$('#cmActFav');
+  if(fb)fb.onclick=toggleFav;
   var ac=$('#cmActComment');
   if(ac)ac.onclick=function(){
-    var rh=$('.cm-reply-head');
-    if(rh)rh.scrollIntoView({behavior:'smooth',block:'start'});
+    var ed=$('#cmReplyInput');
+    if(ed){ed.focus();ed.scrollIntoView({behavior:'smooth',block:'nearest'});}
+  };
+  var sortBtn=$('#cmReplySort');
+  if(sortBtn)sortBtn.onclick=function(){
+    replySort=replySort==='time'?'hot':'time';
+    sortBtn.innerHTML=(replySort==='time'?'按时间':'按热度')+' <i class="fas fa-angle-down"></i>';
+    if(curDiscussId!=null)renderReplies(curDiscussId);
   };
   /* 讨论区回复：发送按钮 / Ctrl+Enter / 取消"回复某人" */
   var rSend=$('#cmReplySend');if(rSend)rSend.onclick=sendReply;
