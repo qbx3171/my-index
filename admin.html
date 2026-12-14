@@ -982,6 +982,7 @@ body{height:100vh;height:100dvh;}
 <div class="nav-item" data-tab="comments"><span class="icon">💬</span><span>评论管理</span></div>
 <div class="nav-item" data-tab="feedback"><span class="icon">📮</span><span>反馈管理</span><span class="nav-badge hidden" id="feedbackBadge">0</span></div>
 <div class="nav-item" data-tab="qa"><span class="icon">❓</span><span>问答管理</span></div>
+<div class="nav-item" data-tab="community"><span class="icon">🏘</span><span>社区管理</span></div>
 <div class="nav-item" data-tab="categories"><span class="icon">⌗</span><span>分类管理</span></div> <div class="nav-item" data-tab="ai"><span class="icon">🤖</span><span>AI工具集</span></div>
 <div class="nav-item" data-tab="friends"><span class="icon">🔗</span><span>友链管理</span></div>
 <div class="nav-item" data-tab="add"><span class="icon">⊕</span><span>上传软件</span></div>
@@ -1186,6 +1187,7 @@ var ALL_TABS=[
 {id:'comments',label:'评论管理',icon:'💬'},
 {id:'feedback',label:'反馈管理',icon:'📮'},
 {id:'qa',label:'问答管理',icon:'❓'},
+{id:'community',label:'社区管理',icon:'🏘'},
 {id:'categories',label:'分类管理',icon:'⌗'}, {id:'ai',label:'AI工具集',icon:'🤖'},
 {id:'friends',label:'友链管理',icon:'🔗'},
 {id:'add',label:'上传软件',icon:'⊕'},
@@ -1211,6 +1213,7 @@ return r.data;
 });
 }
 var _RLS_SQL='CREATE POLICY "admin_insert_notifications" ON public.notifications FOR INSERT TO authenticated WITH CHECK (EXISTS (SELECT 1 FROM public.profiles WHERE profiles.id = auth.uid() AND profiles.is_admin = true));\n\nCREATE POLICY "user_read_own_notifications" ON public.notifications FOR SELECT TO authenticated USING (user_id = auth.uid() OR EXISTS (SELECT 1 FROM public.profiles WHERE profiles.id = auth.uid() AND profiles.is_admin = true));\n\nCREATE POLICY "user_update_own_notifications" ON public.notifications FOR UPDATE TO authenticated USING (user_id = auth.uid());\n\nCREATE POLICY "admin_delete_notifications" ON public.notifications FOR DELETE TO authenticated USING (EXISTS (SELECT 1 FROM public.profiles WHERE profiles.id = auth.uid() AND profiles.is_admin = true));';
+var _COMMUNITY_SQL='-- 社区公告表：管理员可增删改，所有人可读\nALTER TABLE public.announcements ENABLE ROW LEVEL SECURITY;\nDROP POLICY IF EXISTS "ann_read_all" ON public.announcements;\nCREATE POLICY "ann_read_all" ON public.announcements FOR SELECT TO anon, authenticated USING (true);\nDROP POLICY IF EXISTS "ann_admin_all" ON public.announcements;\nCREATE POLICY "ann_admin_all" ON public.announcements FOR ALL TO authenticated USING (EXISTS (SELECT 1 FROM public.profiles WHERE profiles.id = auth.uid() AND profiles.is_admin = true)) WITH CHECK (EXISTS (SELECT 1 FROM public.profiles WHERE profiles.id = auth.uid() AND profiles.is_admin = true));\n\n-- 社区讨论表：所有人可读，管理员可删除\nALTER TABLE public.software_discussions ENABLE ROW LEVEL SECURITY;\nDROP POLICY IF EXISTS "disc_read_all" ON public.software_discussions;\nCREATE POLICY "disc_read_all" ON public.software_discussions FOR SELECT TO anon, authenticated USING (true);\nDROP POLICY IF EXISTS "disc_admin_del" ON public.software_discussions;\nCREATE POLICY "disc_admin_del" ON public.software_discussions FOR DELETE TO authenticated USING (EXISTS (SELECT 1 FROM public.profiles WHERE profiles.id = auth.uid() AND profiles.is_admin = true));';
 var _FEEDBACK_SQL='CREATE TABLE IF NOT EXISTS public.feedback (\n  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),\n  software_id text,\n  type text DEFAULT \'other\',\n  content text NOT NULL,\n  contact text,\n  user_id uuid,\n  status text DEFAULT \'pending\',\n  created_at timestamptz DEFAULT now()\n);\n\nALTER TABLE public.feedback ENABLE ROW LEVEL SECURITY;\n\nDROP POLICY IF EXISTS "feedback_insert_public" ON public.feedback;\nCREATE POLICY "feedback_insert_public" ON public.feedback FOR INSERT TO anon, authenticated WITH CHECK (true);\nDROP POLICY IF EXISTS "feedback_admin_read" ON public.feedback;\nCREATE POLICY "feedback_admin_read" ON public.feedback FOR SELECT TO authenticated USING (EXISTS (SELECT 1 FROM public.profiles WHERE profiles.id = auth.uid() AND profiles.is_admin = true));\nDROP POLICY IF EXISTS "feedback_admin_update" ON public.feedback;\nCREATE POLICY "feedback_admin_update" ON public.feedback FOR UPDATE TO authenticated USING (EXISTS (SELECT 1 FROM public.profiles WHERE profiles.id = auth.uid() AND profiles.is_admin = true));\nDROP POLICY IF EXISTS "feedback_admin_delete" ON public.feedback;\nCREATE POLICY "feedback_admin_delete" ON public.feedback FOR DELETE TO authenticated USING (EXISTS (SELECT 1 FROM public.profiles WHERE profiles.id = auth.uid() AND profiles.is_admin = true));';
 function toast(m,t){t=t||'success';var c=document.getElementById('toastContainer');var e=document.createElement('div');e.className='toast '+t;var i={success:'◆',error:'✕',warning:'⚠'};e.innerHTML='<span class="icon">'+(i[t]||'◆')+'</span> '+escapeHTML(m);c.appendChild(e);setTimeout(function(){e.style.animation='toastOut 0.4s ease forwards';setTimeout(function(){e.remove();},500);},2800);}
 function escapeHTML(s){if(s===null||s===undefined)return '';var d=document.createElement('div');d.textContent=String(s);return d.innerHTML;}
@@ -1485,7 +1488,7 @@ async _healRowWithMasters(row,kind){
  var m=null;for(var i=0;i<arr.length;i++)if(String(arr[i].id)===String(row.id)){m=arr[i];break;}
  return this._fixByMaster(row,m,mas.build);
 },
-invalidate:function(){this._sw=null;this._ca=null;this._tu=null;this._qu=null;this._an=null;this._cm=null;this._fb=null;this._sb=null;this._pf=null;this._ml=null;this._rd=null;this._mlErr=null;},
+invalidate:function(){this._sw=null;this._ca=null;this._tu=null;this._qu=null;this._an=null;this._cm=null;this._fb=null;this._sb=null;this._pf=null;this._ml=null;this._rd=null;this._mlErr=null;this._ann=null;this._disc=null;},
 async soft(f){if(!supabaseClient)return [];f=f||false;var n=Date.now();if(!f&&this._sw&&n-this._swT<this._ttl)return this._sw;try{var r=await this._t(supabaseClient.from('software').select('id,name,category,version,icon,icon_url,platforms,downloads,views,recommend,created_at').order('created_at',{ascending:false}));if(r.error)return this._sw||[];this._sw=r.data||[];this._swT=n;return this._sw;}catch(e){return this._sw||[];}},
 async cats(f){if(!supabaseClient)return [];f=f||false;var n=Date.now();if(!f&&this._ca&&n-this._caT<this._ttl)return this._ca;try{var r=await this._t(supabaseClient.from('categories').select('*').order('name'));if(r.error)return this._ca||[];this._ca=r.data||[];this._caT=n;return this._ca;}catch(e){return this._ca||[];}},
 async softOne(id){if(!supabaseClient)return null;try{var r=await this._heal(function(){return supabaseClient.from('software').select('*').eq('id',id).limit(1);},4);if(r.error)return null;var row=(r.data&&r.data[0])||null;row=await this._healRowWithMasters(row,'soft');return row;}catch(e){return null;}},
@@ -1518,6 +1521,13 @@ async tut(f){if(!supabaseClient)return [];f=f||false;var n=Date.now();if(!f&&thi
 async delTut(id){if(!supabaseClient)throw new Error('客户端未初始化');var r=await this._t(supabaseClient.from('tutorials').delete().eq('id',id).select('id'));if(r.error)throw r.error;if(!r.data||r.data.length===0)throw new Error('删除失败或权限不足');this._tu=null;},
 async q(f){if(!supabaseClient)return [];f=f||false;var n=Date.now();if(!f&&this._qu&&n-this._quT<this._ttl)return this._qu;try{var r=await this._t(supabaseClient.from('questions').select('*').order('created_at',{ascending:false}));if(r.error)return this._qu||[];this._qu=r.data||[];this._quT=n;return this._qu;}catch(e){return this._qu||[];}},
 async delQ(id){if(!supabaseClient)throw new Error('客户端未初始化');var r1=await this._t(supabaseClient.from('answers').delete().eq('question_id',id));if(r1.error)throw r1.error;var r2=await this._t(supabaseClient.from('questions').delete().eq('id',id).select('id'));if(r2.error)throw r2.error;if(!r2.data||r2.data.length===0)throw new Error('删除失败或权限不足');this._qu=null;this._an=null;},
+/* ── 社区：公告(announcements) 与 讨论(software_discussions) ── */
+async announcement(f){if(!supabaseClient)return [];f=f||false;var n=Date.now();if(!f&&this._ann&&n-this._annT<this._ttl)return this._ann;try{var r=await this._t(supabaseClient.from('announcements').select('id,title,content,created_at').order('created_at',{ascending:false}));if(r.error){this._annErr=r.error;return this._ann||[];}this._annErr=null;this._ann=r.data||[];this._annT=n;return this._ann;}catch(e){return this._ann||[];}},
+async addAnnouncement(o){if(!supabaseClient)throw new Error('客户端未初始化');var r=await this._t(supabaseClient.from('announcements').insert(o).select());if(r.error)throw r.error;this._ann=null;bumpDataRev();return r.data?r.data[0]:null;},
+async updAnnouncement(id,u){if(!supabaseClient)throw new Error('客户端未初始化');var r=await this._t(supabaseClient.from('announcements').update(u).eq('id',id).select());if(r.error)throw r.error;this._ann=null;bumpDataRev();return r.data?r.data[0]:null;},
+async delAnnouncement(id){if(!supabaseClient)throw new Error('客户端未初始化');var r=await this._t(supabaseClient.from('announcements').delete().eq('id',id).select('id'));if(r.error)throw r.error;if(!r.data||r.data.length===0)throw new Error('删除失败或权限不足');this._ann=null;bumpDataRev();},
+async discussion(f){if(!supabaseClient)return [];f=f||false;var n=Date.now();if(!f&&this._disc&&n-this._discT<this._ttl)return this._disc;try{var r=await this._t(supabaseClient.from('software_discussions').select('*').order('created_at',{ascending:false}));if(r.error)return this._disc||[];this._disc=r.data||[];this._discT=n;return this._disc;}catch(e){return this._disc||[];}},
+async delDiscussion(id){if(!supabaseClient)throw new Error('客户端未初始化');var r=await this._t(supabaseClient.from('software_discussions').delete().eq('id',id).select('id'));if(r.error)throw r.error;if(!r.data||r.data.length===0)throw new Error('删除失败或权限不足');this._disc=null;bumpDataRev();},
 async an(f){if(!supabaseClient)return [];f=f||false;var n=Date.now();if(!f&&this._an&&n-this._anT<this._ttl)return this._an;try{var r=await this._t(supabaseClient.from('answers').select('*').order('created_at',{ascending:true}));if(r.error)return this._an||[];this._an=r.data||[];this._anT=n;return this._an;}catch(e){return this._an||[];}},
 async addAn(a){if(!supabaseClient)return null;try{var r=await this._t(supabaseClient.from('answers').insert(a).select());if(r.error)return null;this._an=null;return r.data?r.data[0]:null;}catch(e){return null;}},
 async updQCount(id,c){if(!supabaseClient)return;try{await this._t(supabaseClient.from('questions').update({answers_count:c}).eq('id',id));this._qu=null;}catch(e){}},
@@ -2093,6 +2103,7 @@ if(t==='mall'){this.renderMall(m);return;}
 if(t==='redeems'){this.renderRedeems(m);return;}
 if(t==='ai'){this.renderAI(m);return;} if(t==='friends'){this.renderFriends(m);return;} if(t==='settings'){this.renderSettings(m);return;}
 if(t==='qa'){this.renderQA(m);return;}
+if(t==='community'){this.renderCommunity(m);return;}
 if(t==='sub-accounts'){this.renderSubAccounts(m);return;}
 },
 renderAI:function(c){var self=this;
@@ -3455,6 +3466,98 @@ body.innerHTML='<div class="detail-row"><div class="label">软件</div><div clas
 (has?'<div class="detail-row"><div class="label">状态</div><div class="value">'+escapeHTML(statusLabels[x.status]||(x.status?x.status:'待处理'))+'</div></div>':'')+
 '<div class="detail-row"><div class="label">ID</div><div class="value" style="font-size:.75rem;color:var(--dim);">'+escapeHTML(x.id||'')+'</div></div>';
 m.classList.remove('hidden');
+},
+/* ── 社区管理：公告(announcements) + 讨论(software_discussions) ── */
+renderCommunity:function(c){
+if(this._tab!=='community')return;
+var self=this;
+if(!c)c=document.getElementById('adminMain');
+var sub=this._cmSub||'notice';
+var h='<h2 class="page-title">🏘 社区管理</h2><p class="page-sub">管理社区页（/community.html）展示的公告与用户讨论。发布后社区页即时可见。</p>';
+h+='<div class="toolbar" style="gap:6px;">'
+  +'<button class="btn btn-sm '+(sub==='notice'?'btn-primary':'btn-outline')+'" id="cmSubNotice">📢 社区公告</button>'
+  +'<button class="btn btn-sm '+(sub==='disc'?'btn-primary':'btn-outline')+'" id="cmSubDisc">💭 社区讨论</button>'
+  +'<button class="btn btn-sm btn-outline" id="cmRlsBtn" style="margin-left:auto;" title="若写入报权限错误，执行这段 SQL">⚙ 权限修复 SQL</button>'
+  +'</div><div id="cmRlsBox" class="hidden" style="margin:0 0 14px;padding:12px 14px;border:1px solid var(--bd);border-radius:10px;background:var(--glassSoft);font-size:.8rem;">'
+  +'<div style="margin-bottom:8px;color:var(--tx2);">在 Supabase SQL Editor 执行下面这段，授予管理员对社区表的读写权限（只需一次）：</div>'
+  +'<textarea readonly id="cmRlsSql" style="width:100%;height:180px;font-family:monospace;font-size:.72rem;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--inp);color:var(--tx);">'+escapeHTML(_COMMUNITY_SQL)+'</textarea>'
+  +'<button class="btn btn-sm btn-primary" id="cmRlsCopy" style="margin-top:8px;">复制 SQL</button></div>';
+h+='<div id="cmPane"></div>';
+c.innerHTML=h;
+c.querySelector('#cmSubNotice').addEventListener('click',function(){self._cmSub='notice';self.renderCommunity(c);});
+c.querySelector('#cmSubDisc').addEventListener('click',function(){self._cmSub='disc';self.renderCommunity(c);});
+c.querySelector('#cmRlsBtn').addEventListener('click',function(){var b=c.querySelector('#cmRlsBox');b.classList.toggle('hidden');});
+c.querySelector('#cmRlsCopy').addEventListener('click',function(){var t=c.querySelector('#cmRlsSql');t.select();try{document.execCommand('copy');toast('SQL 已复制');}catch(e){toast('请手动复制','warning');}});
+var pane=c.querySelector('#cmPane');
+if(sub==='notice')this.renderCommunityNotices(pane);
+else this.renderCommunityDisc(pane);
+},
+renderCommunityNotices:function(pane){
+var self=this;
+pane.innerHTML='<div class="loading-spinner"><span class="spinner"></span> 加载中...</div>';
+DB.announcement(true).then(function(list){
+  var h='<div class="toolbar"><button class="btn btn-sm btn-primary" id="cmAnnAdd">+ 发布公告</button><button class="btn btn-sm btn-outline" id="cmAnnRefresh">⟳ 刷新</button><span class="selected-info">共 '+list.length+' 条</span></div>';
+  h+='<div class="table-wrap"><table><thead><tr><th>标题</th><th>内容</th><th>发布时间</th><th style="width:150px;">操作</th></tr></thead><tbody>';
+  if(!list.length)h+='<tr class="empty-row"><td colspan="4">暂无公告（社区页将显示默认公告）</td></tr>';
+  list.forEach(function(a){
+    h+='<tr><td data-label="标题"><strong>'+escapeHTML(a.title||'')+'</strong></td>'
+      +'<td data-label="内容" style="max-width:480px;">'+escapeHTML((a.content||'').slice(0,120))+((a.content||'').length>120?'…':'')+'</td>'
+      +'<td data-label="时间" style="font-size:.7rem;">'+(a.created_at?formatDate(a.created_at):'-')+'</td>'
+      +'<td data-label="操作"><div class="actions"><button class="cm-ann-edit" data-id="'+escapeAttr(a.id)+'">编辑</button><button class="del-btn cm-ann-del" data-id="'+escapeAttr(a.id)+'">删除</button></div></td></tr>';
+  });
+  h+='</tbody></table></div>';
+  pane.innerHTML=h;
+  pane.querySelector('#cmAnnAdd').addEventListener('click',function(){self.openAnnEditor(null,pane);});
+  pane.querySelector('#cmAnnRefresh').addEventListener('click',function(){self.renderCommunityNotices(pane);toast('已刷新');});
+  pane.querySelectorAll('.cm-ann-edit').forEach(function(b){b.addEventListener('click',function(){var a=list.find(function(x){return x.id===this.dataset.id;}.bind(b));self.openAnnEditor(a,pane);});});
+  pane.querySelectorAll('.cm-ann-del').forEach(function(b){b.addEventListener('click',async function(){var id=this.dataset.id;if(!(await uiConfirm('确定删除这条公告？',{title:'删除公告',icon:'🗑',danger:true,okText:'删除'})))return;var btn=this;btn.disabled=true;try{await DB.delAnnouncement(id);DB.addLog('删除社区公告','ID: '+shortId(id));toast('已删除');self.renderCommunityNotices(pane);}catch(e){toast('删除失败：'+(e.message||'可能是权限不足，请点「权限修复 SQL」','error'));btn.disabled=false;}});});
+}).catch(function(e){pane.innerHTML='<div class="empty-state"><div class="icon">⚠️</div><h3>加载失败</h3><p>'+escapeHTML(e.message||'网络异常')+'</p></div>';});
+},
+openAnnEditor:function(a,pane){
+var self=this;
+var isEdit=!!a;
+var ov=document.createElement('div');ov.className='modal-overlay ui-open';
+ov.innerHTML='<div class="modal-box"><div class="modal-header"><h3>'+(isEdit?'✏️ 编辑公告':'📢 发布公告')+'</h3><span class="close-btn ann-x">✕</span></div>'
+ +'<div class="modal-body">'
+ +'<div class="form-group"><label>标题</label><input type="text" id="annTitle" placeholder="例如：社区Rules更新" value="'+escapeAttr(a?a.title:'')+'" /></div>'
+ +'<div class="form-group"><label>内容</label><textarea id="annContent" rows="5" placeholder="公告正文…" style="width:100%;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--inp);color:var(--tx);">'+escapeHTML(a?a.content:'')+'</textarea></div>'
+ +'</div><div class="modal-footer"><button class="btn btn-outline ann-x">取消</button><button class="btn btn-primary" id="annSave">保存</button></div></div>';
+document.body.appendChild(ov);
+ov.querySelectorAll('.ann-x').forEach(function(x){x.addEventListener('click',function(){ov.remove();});});
+ov.addEventListener('click',function(e){if(e.target===ov)ov.remove();});
+ov.querySelector('#annSave').addEventListener('click',async function(){
+  var title=ov.querySelector('#annTitle').value.trim();var content=ov.querySelector('#annContent').value.trim();
+  if(!title){toast('请填写标题','warning');return;}
+  var btn=this;btn.disabled=true;btn.textContent='保存中...';
+  try{
+    if(isEdit)await DB.updAnnouncement(a.id,{title:title,content:content});
+    else await DB.addAnnouncement({title:title,content:content});
+    DB.addLog(isEdit?'编辑社区公告':'发布社区公告',title);
+    toast(isEdit?'已更新':'已发布，社区页即时可见');ov.remove();self.renderCommunityNotices(pane);
+  }catch(e){toast('保存失败：'+(e.message||'权限不足，请点「权限修复 SQL」'),'error');btn.disabled=false;btn.textContent='保存';}
+});
+},
+renderCommunityDisc:function(pane){
+var self=this;
+pane.innerHTML='<div class="loading-spinner"><span class="spinner"></span> 加载中...</div>';
+DB.discussion(true).then(function(list){
+  var softNames={};
+  DB._sw=DB._sw||[];
+  var h='<div class="toolbar"><button class="btn btn-sm btn-outline" id="cmDiscRefresh">⟳ 刷新</button><span class="selected-info">共 '+list.length+' 条讨论</span></div>';
+  h+='<div class="table-wrap"><table><thead><tr><th>内容</th><th>软件ID</th><th>👍</th><th>时间</th><th style="width:100px;">操作</th></tr></thead><tbody>';
+  if(!list.length)h+='<tr class="empty-row"><td colspan="5">暂无讨论</td></tr>';
+  list.forEach(function(d){
+    h+='<tr><td data-label="内容" style="max-width:520px;">'+escapeHTML((d.content||'').slice(0,140))+((d.content||'').length>140?'…':'')+'</td>'
+      +'<td data-label="软件ID" style="font-size:.68rem;color:var(--dim);">'+escapeHTML(String(d.software_id||'-').slice(0,12))+'</td>'
+      +'<td data-label="赞">'+(d.likes||0)+'</td>'
+      +'<td data-label="时间" style="font-size:.7rem;">'+(d.created_at?formatDate(d.created_at):'-')+'</td>'
+      +'<td data-label="操作"><button class="del-btn cm-disc-del" data-id="'+escapeAttr(d.id)+'">删除</button></td></tr>';
+  });
+  h+='</tbody></table></div>';
+  pane.innerHTML=h;
+  pane.querySelector('#cmDiscRefresh').addEventListener('click',function(){self.renderCommunityDisc(pane);toast('已刷新');});
+  pane.querySelectorAll('.cm-disc-del').forEach(function(b){b.addEventListener('click',async function(){var id=this.dataset.id;if(!(await uiConfirm('确定删除这条讨论？',{title:'删除讨论',icon:'🗑',danger:true,okText:'删除'})))return;var btn=this;btn.disabled=true;try{await DB.delDiscussion(id);DB.addLog('删除社区讨论','ID: '+shortId(id));toast('已删除');self.renderCommunityDisc(pane);}catch(e){toast('删除失败：'+(e.message||'权限不足，请点「权限修复 SQL」'),'error');btn.disabled=false;}});});
+}).catch(function(e){pane.innerHTML='<div class="empty-state"><div class="icon">⚠️</div><h3>加载失败</h3><p>'+escapeHTML(e.message||'网络异常')+'</p></div>';});
 },
 renderQA:function(c){
 if(this._tab!=='qa')return;

@@ -61,17 +61,24 @@ function renderUser(){
 function requireLogin(){if(me)return true;toast('请先登录','warning');openLogin();return false;}
 
 /* ---------- 数据聚合 ---------- */
-var DS={tutorials:[],questions:[],discussions:[],software:[]};
+var DS={tutorials:[],questions:[],discussions:[],software:[],announcements:[]};
 function loadAll(){
   Promise.all([
     sb.from('tutorials').select('*').order('created_at',{ascending:false}),
     sb.from('questions').select('*').order('is_pinned',{ascending:false}).order('created_at',{ascending:false}),
     sb.from('software_discussions').select('*').order('created_at',{ascending:false}),
-    sb.from('software').select('id,name,category,description,icon_url,downloads,views,created_at').order('created_at',{ascending:false}).limit(12)
+    sb.from('software').select('id,name,category,description,icon_url,downloads,views,created_at').order('created_at',{ascending:false}).limit(12),
+    sb.from('announcements').select('id,title,content,created_at').order('created_at',{ascending:false})
   ]).then(function(rs){
-    DS.tutorials=rows(rs[0]);DS.questions=rows(rs[1]);DS.discussions=rows(rs[2]);DS.software=rows(rs[3]);
-    updateStats();renderFeed();renderRank();
+    DS.tutorials=rows(rs[0]);DS.questions=rows(rs[1]);DS.discussions=rows(rs[2]);DS.software=rows(rs[3]);DS.announcements=rows(rs[4]);
+    updateStats();renderAnnouncements();renderFeed();renderRank();
   });
+}
+function renderAnnouncements(){
+  var box=$('#cmNoticeBody');if(!box)return;
+  var a=DS.announcements||[];
+  if(!a.length)return; // 无公告时保留 HTML 里的默认 3 条
+  box.innerHTML=a.slice(0,6).map(function(x){return '<p><span class="dot"></span>'+esc(x.title||textOf(x.content||''))+'</p>';}).join('');
 }
 function updateStats(){
   var set=function(id,v){var el=$(id);if(el)el.textContent=v;};
@@ -91,6 +98,7 @@ function allItems(){
   DS.questions.forEach(function(x){list.push({type:'qa',id:x.id,title:x.title,summary:textOf(x.body||''),cat:x.category||'问答',answers:x.answers_count||0,votes:x.votes||0,pinned:x.is_pinned,featured:x.is_featured,time:x.created_at,raw:x});});
   DS.discussions.forEach(function(x){list.push({type:'discuss',id:x.id,title:'软件讨论 · '+textOf(x.content||'').slice(0,24),summary:x.content||'',cat:'软件',likes:x.likes||0,time:x.created_at,raw:x});});
   DS.software.forEach(function(x){list.push({type:'news',id:x.id,title:x.name,summary:x.description||'',cat:x.category||'软件',downloads:x.downloads||0,views:x.views||0,icon:x.icon_url||null,time:x.created_at,raw:x});});
+  (DS.announcements||[]).forEach(function(x){list.push({type:'news',id:x.id,title:x.title||'社区公告',summary:textOf(x.content||''),cat:'公告',time:x.created_at,raw:x});});
   list.sort(function(a,b){return new Date(b.time||0)-new Date(a.time||0);});
   return list;
 }
