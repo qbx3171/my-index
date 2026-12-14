@@ -309,7 +309,9 @@ body.cm-lock{overflow:hidden}
 .cm-d-time{position:relative;padding-left:10px;color:var(--muted)}
 .cm-d-time:before{content:"";position:absolute;left:0;top:50%;width:3px;height:3px;margin-top:-1.5px;border-radius:50%;background:var(--muted);opacity:.5}
 
-.cm-discuss-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:20px 28px 22px}
+.cm-discuss-main{position:relative;flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.cm-discuss-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:20px 28px 42px}
+.cm-discuss-fade{position:absolute;left:0;right:0;bottom:0;height:38px;background:linear-gradient(to top,var(--panel) 42%,color-mix(in srgb,var(--panel) 0%,transparent));pointer-events:none}
 .cm-discuss-body{font-size:.96rem;line-height:1.95;color:var(--text);word-break:break-word}
 .cm-discuss-body>*:first-child{margin-top:0}
 .cm-discuss-body>*:last-child{margin-bottom:0}
@@ -438,7 +440,7 @@ body.cm-lock{overflow:hidden}
   .cm-discuss-head{padding:16px 16px 13px}
   .cm-discuss-head h3{font-size:1.1rem}
   .cm-discuss-meta{margin-top:10px}
-  .cm-discuss-scroll{padding:16px 16px 16px}
+  .cm-discuss-scroll{padding:16px 16px 38px}
   .cm-discuss-body{font-size:.93rem;line-height:1.88}
   .cm-discuss-body img{margin:10px 0}
   .cm-discuss-actions{gap:18px;margin-top:18px;padding-top:11px;font-size:.78rem}
