@@ -194,15 +194,44 @@
   </div>
 </div>
 
-<!-- 登录弹窗 -->
+<!-- 登录 / 注册弹窗 -->
 <div class="cm-modal" id="cmLoginModal">
-  <div class="cm-modal-box" style="max-width:420px">
-    <div class="cm-modal-head"><h3>🔐 登录乐哲社区</h3><button class="cm-close" id="cmLoginClose">×</button></div>
-    <div class="cm-field"><label>邮箱</label><input type="email" id="cmAuthEmail" placeholder="you@example.com"></div>
-    <div class="cm-field"><label>密码</label><input type="password" id="cmAuthPw" placeholder="至少 6 位"></div>
-    <div class="cm-field"><label>方式</label><select id="cmAuthMode"><option value="login">登录</option><option value="register">注册新账号</option></select></div>
-    <p id="cmAuthMsg" style="color:var(--danger);font-size:.82rem;min-height:20px;margin-bottom:8px"></p>
-    <div class="cm-modal-foot"><button class="btn btn-primary" id="cmAuthSubmit">确定</button></div>
+  <div class="cm-modal-box cm-auth-box">
+    <button class="cm-close cm-auth-close" id="cmLoginClose" aria-label="关闭">×</button>
+    <div class="cm-auth-head">
+      <div class="cm-auth-logo"><i class="fas fa-comment-dots"></i></div>
+      <h3 id="cmAuthTitle">欢迎回来</h3>
+      <p id="cmAuthSub">登录乐哲社区，参与讨论与互助</p>
+    </div>
+    <div class="cm-auth-tabs" role="tablist">
+      <button type="button" class="cm-auth-tab active" data-authmode="login" role="tab" aria-selected="true">登录</button>
+      <button type="button" class="cm-auth-tab" data-authmode="register" role="tab" aria-selected="false">注册账号</button>
+    </div>
+    <form class="cm-auth-form" id="cmAuthForm" novalidate>
+      <label class="cm-auth-field">
+        <i class="fas fa-envelope"></i>
+        <input type="email" id="cmAuthEmail" placeholder="邮箱地址" autocomplete="email" inputmode="email">
+      </label>
+      <label class="cm-auth-field">
+        <i class="fas fa-lock"></i>
+        <input type="password" id="cmAuthPw" placeholder="密码（至少 6 位）" autocomplete="current-password">
+        <button type="button" class="cm-auth-eye" id="cmAuthEye" aria-label="显示密码" tabindex="-1"><i class="fas fa-eye"></i></button>
+      </label>
+      <input type="hidden" id="cmAuthMode" value="login">
+      <p class="cm-auth-msg" id="cmAuthMsg"></p>
+      <button type="submit" class="cm-auth-submit" id="cmAuthSubmit"><span id="cmAuthBtnText">登录</span></button>
+      <div class="cm-auth-alt" id="cmAuthAlt">还没有账号？<button type="button" id="cmAuthSwitch">立即注册</button></div>
+    </form>
+  </div>
+</div>
+
+<!-- 公告详情弹窗 -->
+<div class="cm-modal" id="cmNoticeModal">
+  <div class="cm-modal-box cm-notice-box">
+    <div class="cm-modal-head"><h3 id="cmNoticeTitle">社区公告</h3><button class="cm-close" id="cmNoticeClose">×</button></div>
+    <div class="cm-notice-content" id="cmNoticeContent"></div>
+    <div class="cm-notice-meta" id="cmNoticeMeta"></div>
+    <div class="cm-modal-foot"><button class="btn btn-primary" id="cmNoticeOk">知道了</button></div>
   </div>
 </div>
 

@@ -78,8 +78,27 @@ function renderAnnouncements(){
   var box=$('#cmNoticeBody');if(!box)return;
   var a=DS.announcements||[];
   if(!a.length)return; // 无公告时保留 HTML 里的默认 3 条
-  box.innerHTML=a.slice(0,6).map(function(x){return '<p><span class="dot"></span>'+esc(x.title||textOf(x.content||''))+'</p>';}).join('');
+  box.innerHTML=a.slice(0,6).map(function(x){
+    return '<p data-notice="'+escAttr(x.id)+'"><span class="dot"></span>'+esc(cleanTitle(x.title)||textOf(x.content||''))+'</p>';
+  }).join('');
+  $$('#cmNoticeBody p[data-notice]').forEach(function(p){
+    p.addEventListener('click',function(){openNotice(p.dataset.notice);});
+  });
 }
+/* 轻量 Markdown：只处理 **粗体**，其余按纯文本转义，保留换行 */
+function miniMd(s){
+  var h=esc(String(s||''));
+  return h.replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>');
+}
+function openNotice(id){
+  var a=(DS.announcements||[]).filter(function(x){return x.id===id;})[0];
+  if(!a){toast('公告不存在或已删除','warning');return;}
+  $('#cmNoticeTitle').textContent=cleanTitle(a.title)||'社区公告';
+  $('#cmNoticeContent').innerHTML=miniMd(a.content||'');
+  $('#cmNoticeMeta').textContent=a.created_at?('发布于 '+new Date(a.created_at).toLocaleString('zh-CN')):'';
+  $('#cmNoticeModal').classList.add('open');
+}
+function closeNotice(){$('#cmNoticeModal').classList.remove('open');}
 function updateStats(){
   var set=function(id,v){var el=$(id);if(el)el.textContent=v;};
   set('#statTut',DS.tutorials.length);set('#statQ',DS.questions.length);set('#statDis',DS.discussions.length);
@@ -98,11 +117,12 @@ function allItems(){
   DS.questions.forEach(function(x){list.push({type:'qa',id:x.id,title:x.title,summary:textOf(x.body||''),cat:x.category||'问答',answers:x.answers_count||0,votes:x.votes||0,pinned:x.is_pinned,featured:x.is_featured,time:x.created_at,raw:x});});
   DS.discussions.forEach(function(x){list.push({type:'discuss',id:x.id,title:'软件讨论 · '+textOf(x.content||'').slice(0,24),summary:x.content||'',cat:'软件',likes:x.likes||0,time:x.created_at,raw:x});});
   DS.software.forEach(function(x){list.push({type:'news',id:x.id,title:x.name,summary:x.description||'',cat:x.category||'软件',downloads:x.downloads||0,views:x.views||0,icon:x.icon_url||null,time:x.created_at,raw:x});});
-  (DS.announcements||[]).forEach(function(x){list.push({type:'news',id:x.id,title:x.title||'社区公告',summary:textOf(x.content||''),cat:'公告',time:x.created_at,raw:x});});
+  (DS.announcements||[]).forEach(function(x){list.push({type:'notice',id:x.id,title:cleanTitle(x.title)||'社区公告',summary:textOf(x.content||''),cat:'公告',time:x.created_at,raw:x});});
   list.sort(function(a,b){return new Date(b.time||0)-new Date(a.time||0);});
   return list;
 }
-function kindLabel(t){return {tutorial:'📖 教程',qa:'💬 问答',discuss:'💭 讨论',news:'📢 资讯'}[t]||'内容';}
+function cleanTitle(t){return String(t||'').replace(/^#+\s*/,'').trim();}
+function kindLabel(t){return {tutorial:'📖 教程',qa:'💬 问答',discuss:'💭 讨论',news:'📢 资讯',notice:'📢 公告'}[t]||'内容';}
 function itemHref(it){
   if(it.type==='tutorial')return '/tutorial/'+it.id+'.html';
   if(it.type==='news')return '/?page=list&id='+encodeURIComponent(it.id);
@@ -121,11 +141,12 @@ function feedCard(it){
   else if(it.type==='qa'){meta.push('💬 '+(it.answers||0)+' 回答');meta.push('👍 '+(it.votes||0)+' 赞');}
   else if(it.type==='discuss'){meta.push('👍 '+(it.likes||0)+' 赞');}
   else if(it.type==='news'){meta.push('⬇ '+(it.downloads||0)+' 下载');meta.push('👁 '+(it.views||0)+' 浏览');}
+  else if(it.type==='notice'){meta.push('📢 官方公告');}
   meta.push(ago(it.time));
   var foot='<div class="cm-card-foot">'+meta.map(function(m){return '<span>'+m+'</span>';}).join('')+'<span class="spacer"></span>';
   if(it.type==='qa')foot+='<button class="cm-vote" data-vote="'+escAttr(it.id)+'">👍 '+(it.votes||0)+'</button>';
   foot+='</div>';
-  var cls={tutorial:'t-tutorial',qa:'t-qa',discuss:'t-discuss',news:'t-news'}[it.type];
+  var cls={tutorial:'t-tutorial',qa:'t-qa',discuss:'t-discuss',news:'t-news',notice:'t-notice'}[it.type];
   return '<article class="cm-card '+cls+'" data-type="'+it.type+'" data-id="'+escAttr(it.id)+'">'+
     '<div class="cm-card-top">'+
       '<span class="cm-kind '+it.type+'">'+kindLabel(it.type)+'</span>'+
@@ -156,6 +177,7 @@ function bindCards(){
       if(e.target.closest('[data-vote]'))return;
       var type=card.dataset.type,id=card.dataset.id;
       if(type==='qa')openDetail(id);
+      else if(type==='notice')openNotice(id);
       else{var href=itemHref({type:type,id:id});if(href)window.open(href,'_blank');}
     });
   });
@@ -319,7 +341,23 @@ function loadAnswers(qid){
 }
 
 /* ---------- 弹窗 ---------- */
-function openLogin(){$('#cmLoginModal').classList.add('open');$('#cmAuthMsg').textContent='';}
+function authMsg(t,ok){var el=$('#cmAuthMsg');if(!el)return;el.textContent=t||'';el.className='cm-auth-msg'+(ok?' ok':'');}
+function setAuthMode(m){
+  var mode=m==='register'?'register':'login';
+  var hidden=$('#cmAuthMode');if(hidden)hidden.value=mode;
+  $$('.cm-auth-tab').forEach(function(t){var on=t.dataset.authmode===mode;t.classList.toggle('active',on);t.setAttribute('aria-selected',on?'true':'false');});
+  var title=$('#cmAuthTitle'),sub=$('#cmAuthSub'),btn=$('#cmAuthBtnText'),alt=$('#cmAuthAlt'),pw=$('#cmAuthPw');
+  if(title)title.textContent=mode==='register'?'创建账号':'欢迎回来';
+  if(sub)sub.textContent=mode==='register'?'注册后即可发帖、回答与签到':'登录乐哲社区，参与讨论与互助';
+  if(btn)btn.textContent=mode==='register'?'注册':'登录';
+  if(pw)pw.setAttribute('autocomplete',mode==='register'?'new-password':'current-password');
+  if(alt){
+    alt.innerHTML=mode==='register'?'已有账号？<button type="button" id="cmAuthSwitch">去登录</button>':'还没有账号？<button type="button" id="cmAuthSwitch">立即注册</button>';
+    var sw=$('#cmAuthSwitch');if(sw)sw.onclick=function(){setAuthMode(mode==='register'?'login':'register');};
+  }
+  authMsg('');
+}
+function openLogin(){setAuthMode('login');$('#cmLoginModal').classList.add('open');}
 function closeLogin(){$('#cmLoginModal').classList.remove('open');}
 function openAsk(){if(!requireLogin())return;$('#cmAskModal').classList.add('open');}
 function closeAsk(){$('#cmAskModal').classList.remove('open');}
@@ -341,6 +379,16 @@ function bindModals(){
   $('#cmAnswerClose').onclick=function(){$('#cmAnswerModal').classList.remove('open');};
   $('#cmAnswerCancel').onclick=function(){$('#cmAnswerModal').classList.remove('open');};
   $('#cmLoginClose').onclick=closeLogin;
+  if($('#cmNoticeClose'))$('#cmNoticeClose').onclick=closeNotice;
+  if($('#cmNoticeOk'))$('#cmNoticeOk').onclick=closeNotice;
+  $$('.cm-auth-tab').forEach(function(t){t.onclick=function(){setAuthMode(t.dataset.authmode);};});
+  var eye=$('#cmAuthEye');
+  if(eye)eye.onclick=function(){
+    var inp=$('#cmAuthPw'),show=inp.type==='password';
+    inp.type=show?'text':'password';
+    eye.innerHTML='<i class="fas fa-eye'+(show?'-slash':'')+'"></i>';
+    inp.focus();
+  };
   $$('.cm-modal').forEach(function(m){m.addEventListener('click',function(e){if(e.target===m)m.classList.remove('open');});});
   $$('.cm-editor-tools button').forEach(function(b){
     b.onclick=function(){
@@ -350,17 +398,23 @@ function bindModals(){
       else document.execCommand(cmd,false,null);
     };
   });
-  $('#cmAuthSubmit').onclick=function(){
-    var email=$('#cmAuthEmail').value.trim(),pw=$('#cmAuthPw').value,msg=$('#cmAuthMsg');
-    if(!email||!pw){msg.textContent='请填写邮箱和密码';return;}
-    var mode=$('#cmAuthMode').value;
+  var authForm=$('#cmAuthForm');
+  if(authForm)authForm.addEventListener('submit',function(e){
+    e.preventDefault();
+    var email=$('#cmAuthEmail').value.trim(),pw=$('#cmAuthPw').value,mode=$('#cmAuthMode').value;
+    if(!email){authMsg('请输入邮箱');$('#cmAuthEmail').focus();return;}
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){authMsg('邮箱格式不正确');$('#cmAuthEmail').focus();return;}
+    if(!pw||pw.length<6){authMsg('密码至少 6 位');$('#cmAuthPw').focus();return;}
+    var btn=$('#cmAuthSubmit'),txt=$('#cmAuthBtnText');
+    btn.disabled=true;var label=txt.textContent;txt.textContent=mode==='register'?'注册中…':'登录中…';authMsg('');
     var p=mode==='register'?sb.auth.signUp({email:email,password:pw}):sb.auth.signInWithPassword({email:email,password:pw});
     p.then(function(r){
-      if(r.error){msg.textContent=friendly(r.error);return;}
-      if(mode==='register'&&r.data&&r.data.user&&!r.data.session){msg.textContent='注册成功，请查收验证邮件后再登录';return;}
-      closeLogin();toast(mode==='register'?'注册成功':'登录成功');
-    });
-  };
+      btn.disabled=false;txt.textContent=label;
+      if(r.error){authMsg(friendly(r.error));return;}
+      if(mode==='register'&&r.data&&r.data.user&&!r.data.session){authMsg('注册成功，请查收验证邮件后再登录',true);return;}
+      closeLogin();toast(mode==='register'?'注册成功，已自动登录':'登录成功','success');
+    }).catch(function(err){btn.disabled=false;txt.textContent=label;authMsg(friendly(err));});
+  });
   $('#cmAskSubmit').onclick=function(){
     var title=$('#cmAskTitle').value.trim(),cat=$('#cmAskCat').value;
     var ed=$('#cmAskBody'),body=ed.innerHTML,bodyText=ed.innerText.trim();

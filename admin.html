@@ -52,7 +52,7 @@ setTimeout(function(){ window.dispatchEvent(new Event('supabase:ready')); }, 0);
 --sh:0 12px 40px rgba(23,53,110,.13);
 --rL:24px;--rM:18px;--rS:12px;
 --tr:.28s cubic-bezier(.22,.61,.36,1);
---fn:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;
+--fn:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei','Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif;
 --sw:238px;
 --glass:linear-gradient(150deg,rgba(255,255,255,.74),rgba(255,255,255,.42));
 --glassSoft:linear-gradient(150deg,rgba(255,255,255,.6),rgba(255,255,255,.28));
@@ -287,6 +287,17 @@ body.nav-open .sidebar-backdrop{opacity:1;pointer-events:auto}
 .modal-box .modal-body .detail-row .value .icon-thumb{width:52px;height:52px;border-radius:14px;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;background:var(--glassSoft);font-size:28px;border:1px solid var(--bd)}
 .modal-box .modal-body .detail-row .value .icon-thumb img{width:100%;height:100%;object-fit:cover}
 .modal-box .modal-footer{margin-top:20px;display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+/* 社区公告编辑弹窗 */
+#annEditorModal .modal-box{max-width:560px}
+.ann-edit-body .ann-field{margin-bottom:16px}
+.ann-edit-body .ann-field label{display:block;font-size:.8rem;font-weight:600;color:var(--tx2);margin-bottom:7px}
+.ann-edit-body .ann-field input,.ann-edit-body .ann-field textarea{width:100%;padding:11px 14px;border-radius:12px;border:1px solid var(--glassBd);background:var(--inp);color:var(--tx);font-size:.86rem;line-height:1.7;font-family:var(--fn);transition:var(--tr);outline:none;box-sizing:border-box}
+.ann-edit-body .ann-field input:focus,.ann-edit-body .ann-field textarea:focus{border-color:var(--cy);box-shadow:0 0 0 4px rgba(10,132,255,.13)}
+.ann-edit-body .ann-field textarea{min-height:170px;resize:vertical;white-space:pre-wrap}
+.ann-edit-body .ann-hint{margin-top:7px;font-size:.72rem;color:var(--dim);line-height:1.5}
+.ann-td-title{min-width:170px;max-width:240px;white-space:normal;word-break:break-word}
+.ann-td-title strong{color:var(--tx);font-weight:700;line-height:1.5}
+.ann-td-content{max-width:480px;white-space:pre-wrap;word-break:break-word;color:var(--tx2);font-size:.76rem;line-height:1.65}
 .ui-dialog .modal-box{max-width:440px}
 .ui-dialog .modal-header{margin-bottom:12px}
 .ui-msg{white-space:pre-wrap;word-break:break-word;color:var(--tx);font-size:.92rem;line-height:1.75}
@@ -1217,6 +1228,9 @@ var _COMMUNITY_SQL='-- 社区公告表：管理员可增删改，所有人可读
 var _FEEDBACK_SQL='CREATE TABLE IF NOT EXISTS public.feedback (\n  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),\n  software_id text,\n  type text DEFAULT \'other\',\n  content text NOT NULL,\n  contact text,\n  user_id uuid,\n  status text DEFAULT \'pending\',\n  created_at timestamptz DEFAULT now()\n);\n\nALTER TABLE public.feedback ENABLE ROW LEVEL SECURITY;\n\nDROP POLICY IF EXISTS "feedback_insert_public" ON public.feedback;\nCREATE POLICY "feedback_insert_public" ON public.feedback FOR INSERT TO anon, authenticated WITH CHECK (true);\nDROP POLICY IF EXISTS "feedback_admin_read" ON public.feedback;\nCREATE POLICY "feedback_admin_read" ON public.feedback FOR SELECT TO authenticated USING (EXISTS (SELECT 1 FROM public.profiles WHERE profiles.id = auth.uid() AND profiles.is_admin = true));\nDROP POLICY IF EXISTS "feedback_admin_update" ON public.feedback;\nCREATE POLICY "feedback_admin_update" ON public.feedback FOR UPDATE TO authenticated USING (EXISTS (SELECT 1 FROM public.profiles WHERE profiles.id = auth.uid() AND profiles.is_admin = true));\nDROP POLICY IF EXISTS "feedback_admin_delete" ON public.feedback;\nCREATE POLICY "feedback_admin_delete" ON public.feedback FOR DELETE TO authenticated USING (EXISTS (SELECT 1 FROM public.profiles WHERE profiles.id = auth.uid() AND profiles.is_admin = true));';
 function toast(m,t){t=t||'success';var c=document.getElementById('toastContainer');var e=document.createElement('div');e.className='toast '+t;var i={success:'◆',error:'✕',warning:'⚠'};e.innerHTML='<span class="icon">'+(i[t]||'◆')+'</span> '+escapeHTML(m);c.appendChild(e);setTimeout(function(){e.style.animation='toastOut 0.4s ease forwards';setTimeout(function(){e.remove();},500);},2800);}
 function escapeHTML(s){if(s===null||s===undefined)return '';var d=document.createElement('div');d.textContent=String(s);return d.innerHTML;}
+function cleanAnnTitle(t){return String(t||'').replace(/^#+\s*/,'').trim();}
+function plainText(s){return String(s||'').replace(/\*\*([^*\n]+)\*\*/g,'$1');}
+function truncate(str,n){str=String(str||'');var arr=Array.from(str);if(arr.length<=n)return str;return arr.slice(0,n).join('')+'…';}
 function escapeAttr(s){if(s===null||s===undefined)return '';return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/'/g,'&#39;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 function uiDialog(o){
 o=o||{};
@@ -3500,8 +3514,8 @@ DB.announcement(true).then(function(list){
   h+='<div class="table-wrap"><table><thead><tr><th>标题</th><th>内容</th><th>发布时间</th><th style="width:150px;">操作</th></tr></thead><tbody>';
   if(!list.length)h+='<tr class="empty-row"><td colspan="4">暂无公告（社区页将显示默认公告）</td></tr>';
   list.forEach(function(a){
-    h+='<tr><td data-label="标题"><strong>'+escapeHTML(a.title||'')+'</strong></td>'
-      +'<td data-label="内容" style="max-width:480px;">'+escapeHTML((a.content||'').slice(0,120))+((a.content||'').length>120?'…':'')+'</td>'
+    h+='<tr><td data-label="标题" class="ann-td-title"><strong>'+escapeHTML(cleanAnnTitle(a.title||''))+'</strong></td>'
+      +'<td data-label="内容" class="ann-td-content">'+escapeHTML(truncate(plainText(a.content||''),120))+'</td>'
       +'<td data-label="时间" style="font-size:.7rem;">'+(a.created_at?formatDate(a.created_at):'-')+'</td>'
       +'<td data-label="操作"><div class="actions"><button class="cm-ann-edit" data-id="'+escapeAttr(a.id)+'">编辑</button><button class="del-btn cm-ann-del" data-id="'+escapeAttr(a.id)+'">删除</button></div></td></tr>';
   });
@@ -3516,11 +3530,11 @@ DB.announcement(true).then(function(list){
 openAnnEditor:function(a,pane){
 var self=this;
 var isEdit=!!a;
-var ov=document.createElement('div');ov.className='modal-overlay ui-open';
+var ov=document.createElement('div');ov.className='modal-overlay ui-open';ov.id='annEditorModal';
 ov.innerHTML='<div class="modal-box"><div class="modal-header"><h3>'+(isEdit?'✏️ 编辑公告':'📢 发布公告')+'</h3><span class="close-btn ann-x">✕</span></div>'
- +'<div class="modal-body">'
- +'<div class="form-group"><label>标题</label><input type="text" id="annTitle" placeholder="例如：社区Rules更新" value="'+escapeAttr(a?a.title:'')+'" /></div>'
- +'<div class="form-group"><label>内容</label><textarea id="annContent" rows="5" placeholder="公告正文…" style="width:100%;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--inp);color:var(--tx);">'+escapeHTML(a?a.content:'')+'</textarea></div>'
+ +'<div class="modal-body ann-edit-body">'
+ +'<div class="ann-field"><label for="annTitle">标题</label><input type="text" id="annTitle" maxlength="80" placeholder="例如：社区规则更新、新功能上线通知" value="'+escapeAttr(a?a.title:'')+'" /></div>'
+ +'<div class="ann-field"><label for="annContent">内容</label><textarea id="annContent" rows="8" placeholder="写下公告正文，支持换行…">'+escapeHTML(a?a.content:'')+'</textarea><div class="ann-hint">支持多行文本；发布后社区页「社区公告」与信息流会展示，点击可查看全文。</div></div>'
  +'</div><div class="modal-footer"><button class="btn btn-outline ann-x">取消</button><button class="btn btn-primary" id="annSave">保存</button></div></div>';
 document.body.appendChild(ov);
 ov.querySelectorAll('.ann-x').forEach(function(x){x.addEventListener('click',function(){ov.remove();});});
