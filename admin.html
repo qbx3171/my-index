@@ -3633,37 +3633,98 @@ renderCommunityDisc:function(pane){
 var self=this;
 pane.innerHTML='<div class="loading-spinner"><span class="spinner"></span> 加载中...</div>';
 DB.discussion(true).then(function(list){
-  var h='<div class="toolbar"><button class="btn btn-sm btn-outline" id="cmDiscRefresh">⟳ 刷新</button><span class="selected-info">共 '+list.length+' 条讨论</span></div>';
-  h+='<div class="table-wrap"><table class="comm-table"><thead><tr><th style="width:30%;">标题</th><th>内容摘要</th><th style="width:56px;">👍</th><th style="width:150px;">时间</th><th class="ops-col">操作</th></tr></thead><tbody>';
-  if(!list.length)h+='<tr class="empty-row"><td colspan="5">暂无讨论</td></tr>';
-  list.forEach(function(d){
-    var m=discMeta(d);
+  /* 主帖(parent_id 为空) 与跟帖分开：列表只列主题，跟帖按归属计数 */
+  var tops=[],reps=[];
+  list.forEach(function(d){(d.parent_id===null||d.parent_id===undefined||d.parent_id==='')?tops.push(d):reps.push(d);});
+  var rc={};
+  reps.forEach(function(r){
+    var pid=r.parent_id,guard=0;
+    while(pid!=null&&guard++<20){
+      var root=null;
+      for(var i=0;i<tops.length;i++){if(String(tops[i].id)===String(pid)){root=tops[i];break;}}
+      if(root){rc[String(root.id)]=(rc[String(root.id)]||0)+1;break;}
+      var up=null;
+      for(var j=0;j<reps.length;j++){if(String(reps[j].id)===String(pid)){up=reps[j];break;}}
+      if(!up)break;
+      pid=up.parent_id;
+    }
+  });
+  var h='<div class="toolbar"><button class="btn btn-sm btn-outline" id="cmDiscRefresh">⟳ 刷新</button><span class="selected-info">共 '+tops.length+' 个主题 · '+reps.length+' 条回复</span></div>';
+  h+='<div class="table-wrap"><table class="comm-table"><thead><tr><th style="width:28%;">标题</th><th>内容摘要</th><th style="width:52px;">👍</th><th style="width:56px;">💬</th><th style="width:150px;">时间</th><th class="ops-col">操作</th></tr></thead><tbody>';
+  if(!tops.length)h+='<tr class="empty-row"><td colspan="6">暂无讨论</td></tr>';
+  tops.forEach(function(d){
+    var m=discMeta(d),n=rc[String(d.id)]||0;
     h+='<tr><td data-label="标题" class="ann-td-title"><strong>'+escapeHTML(m.title)+'</strong></td>'
       +'<td data-label="摘要" style="max-width:430px;color:var(--tx2);font-size:.8rem;line-height:1.6;">'+escapeHTML(m.text?truncate(m.text.replace(/\s+/g,' '),100):'（仅标题）')+'</td>'
       +'<td data-label="赞">'+(d.likes||0)+'</td>'
+      +'<td data-label="回复">'+(n?'<strong>'+n+'</strong>':'0')+'</td>'
       +'<td data-label="时间" style="font-size:.7rem;">'+(d.created_at?formatDate(d.created_at):'-')+'</td>'
       +'<td data-label="操作"><div class="actions"><button class="cm-disc-view view-btn" data-id="'+escapeAttr(d.id)+'">查看</button><button class="del-btn cm-disc-del" data-id="'+escapeAttr(d.id)+'">删除</button></div></td></tr>';
   });
   h+='</tbody></table></div>';
   pane.innerHTML=h;
   pane.querySelector('#cmDiscRefresh').addEventListener('click',function(){self.renderCommunityDisc(pane);toast('已刷新');});
-  pane.querySelectorAll('.cm-disc-view').forEach(function(b){b.addEventListener('click',function(){var id=this.dataset.id;var d=list.filter(function(x){return String(x.id)===String(id);})[0];if(d)self.openDiscView(d);});});
-  pane.querySelectorAll('.cm-disc-del').forEach(function(b){b.addEventListener('click',async function(){var id=this.dataset.id;if(!(await uiConfirm('确定删除这条讨论？',{title:'删除讨论',icon:'🗑',danger:true,okText:'删除'})))return;var btn=this;btn.disabled=true;try{await DB.delDiscussion(id);DB.addLog('删除社区讨论','ID: '+shortId(String(id)));toast('已删除');self.renderCommunityDisc(pane);}catch(e){toast('删除失败：'+(e.message||'权限不足，请点「权限修复 SQL」'),'error');btn.disabled=false;}});});
+  pane.querySelectorAll('.cm-disc-view').forEach(function(b){b.addEventListener('click',function(){
+    var id=this.dataset.id;
+    var d=tops.filter(function(x){return String(x.id)===String(id);})[0];
+    if(!d)return;
+    /* 收集该主题下所有跟帖（含楼中楼） */
+    var ids=[String(d.id)],layer=[String(d.id)],guard=0;
+    while(layer.length&&guard++<20){
+      var next=[];
+      reps.forEach(function(r){if(layer.indexOf(String(r.parent_id))>=0&&ids.indexOf(String(r.id))<0){ids.push(String(r.id));next.push(String(r.id));}});
+      layer=next;
+    }
+    var mine=reps.filter(function(r){return ids.indexOf(String(r.id))>0;});
+    self.openDiscView(d,mine);
+  });});
+  pane.querySelectorAll('.cm-disc-del').forEach(function(b){b.addEventListener('click',async function(){
+    var id=String(this.dataset.id);
+    var n=rc[id]||0;
+    if(!(await uiConfirm('确定删除这条讨论？'+(n?'其下 '+n+' 条回复会一起删除。':''),{title:'删除讨论',icon:'🗑',danger:true,okText:'删除'})))return;
+    var btn=this;btn.disabled=true;
+    try{
+      var ids=[id],layer=[id],guard=0;
+      while(layer.length&&guard++<20){
+        var next=[];
+        reps.forEach(function(r){if(layer.indexOf(String(r.parent_id))>=0&&ids.indexOf(String(r.id))<0){ids.push(String(r.id));next.push(String(r.id));}});
+        layer=next;
+      }
+      for(var i=ids.length-1;i>=0;i--)await DB.delDiscussion(ids[i]);
+      DB.addLog('删除社区讨论','ID: '+shortId(id)+(ids.length>1?'（含 '+(ids.length-1)+' 条回复）':''));
+      toast('已删除'+(ids.length>1?'（含 '+(ids.length-1)+' 条回复）':''));
+      self.renderCommunityDisc(pane);
+    }catch(e){toast('删除失败：'+(e.message||'权限不足，请点「权限修复 SQL」'),'error');btn.disabled=false;}
+  });});
 }).catch(function(e){pane.innerHTML='<div class="empty-state"><div class="icon">⚠️</div><h3>加载失败</h3><p>'+escapeHTML(e.message||'网络异常')+'</p></div>';});
 },
-openDiscView:function(d){
+openDiscView:function(d,reps){
 var m=discMeta(d);
+reps=(reps||[]).slice().sort(function(a,b){return new Date(a.created_at||0)-new Date(b.created_at||0);});
 var ov=document.createElement('div');ov.className='modal-overlay ui-open';
 ov.innerHTML='<div class="modal-box" style="max-width:660px;"><div class="modal-header"><h3>💭 讨论详情</h3><span class="close-btn ann-x">✕</span></div>'
  +'<div class="modal-body">'
  +'<h4 style="font-size:1.04rem;font-weight:800;line-height:1.5;margin-bottom:8px;">'+escapeHTML(m.title)+'</h4>'
- +'<div style="font-size:.72rem;color:var(--dim);margin-bottom:14px;">'+(d.created_at?formatDate(d.created_at):'-')+' · 👍 '+(d.likes||0)+(d.user_id?' · 作者 '+escapeHTML(String(d.user_id).slice(0,8)):'')+'</div>'
+ +'<div style="font-size:.72rem;color:var(--dim);margin-bottom:14px;">'+(d.created_at?formatDate(d.created_at):'-')+' · 👍 '+(d.likes||0)+' · 💬 '+reps.length+' 条回复</div>'
  +'<div class="ann-view-body">'+escapeHTML(m.text||'（无正文）')+'</div>'
+ +'<h4 style="margin:18px 0 6px;font-size:.9rem;">💬 跟帖 <span style="color:var(--dim);font-weight:400;">'+reps.length+'</span></h4>'
+ +'<div id="discReplies" style="font-size:.82rem;color:var(--tx2);">'+(reps.length?'<div style="padding:8px 0;color:var(--dim);">加载中…</div>':'<div style="padding:8px 0;color:var(--dim);">暂无回复</div>')+'</div>'
  +'</div><div class="modal-footer"><button class="btn btn-outline ann-x">关闭</button></div></div>';
 document.body.appendChild(ov);
 ov.querySelectorAll('.ann-x').forEach(function(x){x.addEventListener('click',function(){ov.remove();});});
 ov.addEventListener('click',function(e){if(e.target===ov)ov.remove();});
 document.addEventListener('keydown',function esc(e){if(e.key==='Escape'){ov.remove();document.removeEventListener('keydown',esc);}});
+if(!reps.length)return;
+DB.pf().then(function(plist){
+  var nm={};(plist||[]).forEach(function(p){nm[p.id]=p.username||String(p.email||'').split('@')[0]||('用户'+String(p.id).slice(0,4));});
+  var box=ov.querySelector('#discReplies');
+  if(!box||!document.body.contains(ov))return;
+  box.innerHTML=reps.map(function(r,i){
+    return '<div style="padding:10px 0;border-top:1px solid var(--bd);">'
+      +'<div style="font-size:.72rem;color:var(--dim);margin-bottom:4px;">'+(i+1)+'楼 · '+escapeHTML(nm[r.user_id]||('用户'+String(r.user_id||'').slice(0,4)))+' · '+(r.created_at?formatDate(r.created_at):'-')+'</div>'
+      +'<div style="font-size:.82rem;line-height:1.75;white-space:pre-wrap;">'+escapeHTML(htmlToText(r.content||''))+'</div></div>';
+  }).join('');
+}).catch(function(){});
 },
 renderQA:function(c){
 if(this._tab!=='qa')return;
