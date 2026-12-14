@@ -7,13 +7,13 @@
 <link rel="canonical" href="https://www.lezhesoft.cn/community-new.html">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230077ff'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-size='40' font-family='Arial,sans-serif' font-weight='700' fill='white'%3E%E4%B9%90%3C/text%3E%3C/svg%3E">
 <script>if(location.protocol==="http:"&&/(^|\.)lezhesoft\.cn$/.test(location.hostname))location.replace("https://"+location.host+location.pathname+location.search+location.hash);</script>
-<link rel="stylesheet" href="/assets/community.css?v=20261214c">
+<link rel="stylesheet" href="/assets/community.css?v=20261214d">
 <script>
 /* Font Awesome 多 CDN 备份加载（与社区首页一致） */
 (function(){var urls=['https://cdn.bootcdn.net/ajax/libs/font-awesome/6.5.0/css/all.min.css','https://registry.npmmirror.com/@fortawesome/fontawesome-free/6.5.0/files/css/all.min.css','https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.0/css/all.min.css','https://unpkg.com/@fortawesome/fontawesome-free@6.5.0/css/all.min.css'];var i=0;function load(){if(i>=urls.length)return;var l=document.createElement('link');l.rel='stylesheet';l.href=urls[i++];l.onload=function(){};l.onerror=load;document.head.appendChild(l);}load();})();
 </script>
 <script src="/supabase.umd.js" defer></script>
-<script src="/assets/compose.js?v=20261214b" defer></script>
+<script src="/assets/compose.js?v=20261214d" defer></script>
 </head>
 <body class="cp-page">
 
@@ -40,21 +40,15 @@
     <span>发布新内容</span>
   </nav>
 
-  <!-- 未登录门禁 -->
-  <div class="cp-gate" id="cpGate" hidden>
-    <div class="cp-gate-card">
-      <div class="cp-gate-ico"><i class="fas fa-pen-nib"></i></div>
-      <h2>登录后即可发布</h2>
-      <p>注册一个账号，就能向社区提问、分享经验、回答别人的问题，还能累计成长值。</p>
-      <div class="cp-gate-actions">
-        <button class="cp-submit" id="cpGateLogin"><i class="fas fa-right-to-bracket"></i> 登录 / 注册</button>
-        <a class="cp-ghost" href="/community.html">先逛逛社区</a>
-      </div>
-    </div>
+  <!-- 未登录提示条（先写草稿，发布时再登录） -->
+  <div class="cp-guestbar" id="cpGuestBar" hidden>
+    <i class="fas fa-lock"></i>
+    <span>还没登录：现在可以先打草稿、预览，点「发布」时再登录即可，草稿会保留在这台设备上。</span>
+    <button type="button" class="cp-guestbar-btn" id="cpGateLogin">登录 / 注册</button>
   </div>
 
   <!-- 编辑器 -->
-  <div class="cp-grid" id="cpComposer" hidden>
+  <div class="cp-grid" id="cpComposer">
     <main class="cp-main">
       <div class="cp-card">
         <div class="cp-card-head">

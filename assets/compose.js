@@ -5,7 +5,7 @@ var BASE='https://lezhesoft-d0g80z4vb0ac03c39-1300972301.ap-shanghai.app.tcloudb
 var KEY='sb_publishable__KOJGRcvoRGC3QiHNg7_qA_-9yGsnCW';
 var sb=null, me=null;
 var DRAFT_KEY='cm_draft_v1';
-var state={type:'qa',cat:''};
+var state={type:'qa',cat:''},draftRestored=false;
 
 function $(s,r){return (r||document).querySelector(s);}
 function $$(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s));}
@@ -71,10 +71,18 @@ function initSb(){
 function afterAuth(){
   renderUser();
   var authed=!!me;
-  var gate=$('#cpGate'), box=$('#cpComposer');
-  if(gate)gate.hidden=authed;
-  if(box)box.hidden=!authed;
-  if(authed){restoreDraft();renderDraftCard();}
+  var bar=$('#cpGuestBar'), box=$('#cpComposer');
+  if(box)box.hidden=false;
+  if(bar)bar.hidden=authed;
+  /* 未登录时写的草稿存在 guest 键下，登录后搬到本账号，避免"写了半天登录完草稿没了" */
+  if(authed){
+    try{
+      var gk='cm_draft_guest', uk='cm_draft_'+me.id, g=localStorage.getItem(gk);
+      if(g&&!localStorage.getItem(uk))localStorage.setItem(uk,g);
+      if(g)localStorage.removeItem(gk);
+    }catch(e){}
+  }
+  if(!draftRestored){draftRestored=true;restoreDraft();renderDraftCard();}
   document.body.classList.toggle('cp-authed',authed);
 }
 function renderUser(){
@@ -99,6 +107,9 @@ function friendly(err){
   if(/rate limit|too many/.test(m))return '操作过于频繁，稍后再试';
   if(/network|fetch failed|failed to fetch/.test(m))return '网络异常，请检查网络后重试';
   if(/row-level security|42501/.test(m))return '当前账号没有发布权限';
+  if(/23502|null value in column/.test(m))return '有必填字段没写进去，请刷新页面后重试';
+  if(/23503|foreign key/.test(m))return '关联的数据不存在，请刷新页面后重试';
+  if(/pgrst204|could not find the .* column/.test(m))return '数据表字段不匹配，请刷新页面后重试';
   return err.message||'操作失败';
 }
 
@@ -189,7 +200,6 @@ function hasContent(d){
   return !!((d.title&&d.title.trim())||plainOf(d.html||''));
 }
 function saveDraft(silent){
-  if(!me)return;
   var d=collect();
   if(!hasContent(d)){localStorage.removeItem(draftId());renderDraftCard();return;}
   try{localStorage.setItem(draftId(),JSON.stringify(d));}catch(e){return;}
@@ -208,6 +218,7 @@ function readDraft(){
   try{var raw=localStorage.getItem(draftId());return raw?JSON.parse(raw):null;}catch(e){return null;}
 }
 function restoreDraft(){
+  if(hasContent(collect()))return;   /* 编辑器里已经有内容，绝不覆盖 */
   var d=readDraft();
   if(!hasContent(d))return;
   setType(d.type||'qa');
@@ -304,7 +315,6 @@ function bindEditor(){
   $$('#cpTypes .cp-type').forEach(function(b){b.onclick=function(){setType(b.dataset.type);};});
   var db=$('#cpDraftBtn');
   if(db)db.onclick=function(){
-    if(!me){openAuth();return;}
     if(!hasContent(collect())){toast('还没有内容可保存','warning');return;}
     saveDraft();toast('草稿已保存，下次回到本页可继续编辑','success');
   };
@@ -336,7 +346,7 @@ function closePreview(){$('#cpPreviewModal').classList.remove('open');}
 
 /* ---------- 发布 ---------- */
 function publish(){
-  if(!me){toast('请先登录后再发布','warning');openAuth();return;}
+  if(!me){saveDraft(true);toast('先登录一下，登录后会自动把草稿填回来','warning');openAuth();return;}
   var title=($('#cpTitle').value||'').trim();
   var html=sanitize($('#cpBody').innerHTML);
   var len=plainOf(html).length;
@@ -353,13 +363,16 @@ function publish(){
     payload={title:title,body:html,category:state.cat,answers_count:0,votes:0};
   }else{
     table='software_discussions';
-    payload={user_id:me.id,content:'<h2>'+esc(title)+'</h2>'+html,likes:0};
+    /* software_id 是 NOT NULL 列：社区帖统一写 community:<分类>，社区页据此显示分类并可筛选 */
+    payload={user_id:me.id,software_id:'community:'+state.cat,content:'<h2>'+esc(title)+'</h2>'+html,likes:0};
   }
-  sb.from(table).insert([payload]).then(function(r){
+  var q2=sb.from(table).insert([payload]);
+  if(q2&&q2.select)q2=q2.select('id');
+  q2.then(function(r){
     btn.disabled=false;btn.innerHTML=old;
     if(r.error){
       var msg=friendly(r.error);
-      if(/权限/.test(msg))msg='讨论区写入权限未开启，请在后台「社区 → 权限修复 SQL」执行一次授权';
+      if(/权限/.test(msg))msg='当前账号没有发布权限，请重新登录后再试';
       toast('发布失败：'+msg,'error');
       return;
     }
@@ -367,7 +380,9 @@ function publish(){
       sessionStorage.setItem('cm_flash',JSON.stringify({msg:state.type==='qa'?'发布成功，已进入问答频道':'发布成功，已进入讨论频道',type:'success'}));
     }catch(e){}
     clearDraft();
-    location.href='/community.html?feed='+(state.type==='qa'?'qa':'discuss');
+    var newId=r.data&&r.data[0]&&r.data[0].id;
+    var url='/community.html?feed='+(state.type==='qa'?'qa':'discuss')+(newId!=null&&newId!==''?'&post='+encodeURIComponent(newId):'');
+    location.href=url;
   }).catch(function(e){
     btn.disabled=false;btn.innerHTML=old;
     toast('发布失败：'+friendly(e),'error');

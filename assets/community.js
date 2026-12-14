@@ -3,7 +3,7 @@
 'use strict';
 var BASE='https://lezhesoft-d0g80z4vb0ac03c39-1300972301.ap-shanghai.app.tcloudbase.com/supabase-proxy';
 var KEY='sb_publishable__KOJGRcvoRGC3QiHNg7_qA_-9yGsnCW';
-var sb=null, me=null, curFeed='all', curCat='', keyword='', curSort='new', cache={}, pageSize=10, shown=10, pendingPost=null;
+var sb=null, me=null, curFeed='all', curCat='', keyword='', curSort='new', cache={}, pageSize=10, shown=10, pendingPost=null, curDiscussId=null;
 
 function $(s,r){return (r||document).querySelector(s);}
 function $$(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s));}
@@ -159,7 +159,9 @@ function closeModal(sel){var m=$(sel);if(!m)return;m.classList.remove('open');if
 function closeTopModal(){
   var open=$$('.cm-modal.open');
   if(!open.length)return false;
-  open[open.length-1].classList.remove('open');
+  var top=open[open.length-1];
+  top.classList.remove('open');
+  if(top.id==='cmDiscussModal')curDiscussId=null;
   if(!$$('.cm-modal.open').length)document.body.classList.remove('cm-lock');
   return true;
 }
@@ -226,7 +228,38 @@ function applyData(rs,silent){
   var detailOpen=$('#cmDetail')&&!$('#cmDetail').classList.contains('hidden');
   if(!silent){renderFeed();}
   else if(!detailOpen){renderFeed(true);}
-  if(!postOpened&&pendingPost&&!detailOpen){postOpened=true;var pid=pendingPost;pendingPost=null;openDetail(pid,true);}
+  /* 补字重渲染后，若讨论弹窗还开着，把里面已经显示的内容也换成治愈后的版本 */
+  if(silent&&curDiscussId!=null){
+    var cur=(DS.discussions||[]).filter(function(d){return String(d.id)===curDiscussId;})[0];
+    if(cur)fillDiscuss(cur);
+  }
+  if(!postOpened&&pendingPost&&!detailOpen){postOpened=true;var pid=pendingPost;pendingPost=null;openPost(pid,true);}
+}
+
+/* ?post= 分享链接：先按缓存判断这条 id 是问答还是讨论，再打开对应弹窗 */
+function openPost(id,fromUrl){
+  var sid=String(id);
+  var isQ=(DS.questions||[]).some(function(x){return String(x.id)===sid;});
+  if(isQ){openDetail(id,fromUrl);return true;}
+  var isD=(DS.discussions||[]).some(function(x){return String(x.id)===sid;});
+  if(isD){openDiscuss(id);return true;}
+  /* 缓存里没有（比如刚发布还没刷新）：先按讨论查一次，查不到再走问答详情 */
+  if(sb){
+    sb.from('software_discussions').select('*').eq('id',id).then(function(r){
+      var row=r&&r.data&&r.data[0];
+      if(row&&!r.error){
+        DS.discussions=DS.discussions||[];
+        DS.discussions.unshift(row);
+        renderFeed();
+        openDiscuss(id);
+      }else{
+        openDetail(id,fromUrl);
+      }
+    }).catch(function(){openDetail(id,fromUrl);});
+    return true;
+  }
+  openDetail(id,fromUrl);
+  return false;
 }
 /* 查询变体：代理的乱码位置跟响应字节有关，换个列顺序/列集合能换一个"坏点"，
    多取几份就有机会拿到干净版本（实测同一请求连取 4 次，坏点会移动）。 */
@@ -297,16 +330,20 @@ function openNotice(id){
 }
 function closeNotice(){closeModal('#cmNoticeModal');}
 /* 讨论详情 */
-function openDiscuss(id){
-  var x=(DS.discussions||[]).filter(function(d){return String(d.id)===String(id);})[0];
-  if(!x){toast('讨论不存在或已删除','warning');return;}
+function fillDiscuss(x){
   var d=splitDisc(x.content||'');
   $('#cmDiscussTitle').textContent=d.title||'社区讨论';
   $('#cmDiscussBody').innerHTML=d.html||'<p class="cm-discuss-empty">该帖只有标题，暂无更多正文。</p>';
   $('#cmDiscussMeta').innerHTML='<span class="cm-kind discuss">💭 讨论</span><span>👍 '+(x.likes||0)+'</span><span>'+ago(x.created_at)+'</span>';
+}
+function openDiscuss(id){
+  var x=(DS.discussions||[]).filter(function(d){return String(d.id)===String(id);})[0];
+  if(!x){toast('讨论不存在或已删除','warning');return;}
+  curDiscussId=String(id);
+  fillDiscuss(x);
   openModal('#cmDiscussModal');
 }
-function closeDiscuss(){closeModal('#cmDiscussModal');}
+function closeDiscuss(){curDiscussId=null;closeModal('#cmDiscussModal');}
 function updateStats(){
   var set=function(id,v){var el=$(id);if(el)el.textContent=v;};
   set('#statTut',DS.tutorials.length);set('#statQ',DS.questions.length);set('#statDis',DS.discussions.length);
@@ -323,7 +360,14 @@ function allItems(){
   var list=[];
   DS.tutorials.forEach(function(x){list.push({type:'tutorial',id:x.id,title:x.title,summary:x.summary||textOf(x.content||''),cat:x.category||'教程',meta:x.meta,views:x.views||0,likes:x.likes||0,time:x.created_at,cover:x.cover||null,raw:x});});
   DS.questions.forEach(function(x){list.push({type:'qa',id:x.id,title:x.title,summary:textOf(x.body||''),cat:x.category||'问答',answers:x.answers_count||0,votes:x.votes||0,pinned:x.is_pinned,featured:x.is_featured,time:x.created_at,raw:x});});
-  DS.discussions.forEach(function(x){var d=splitDisc(x.content||'');list.push({type:'discuss',id:x.id,title:d.title||'社区讨论',summary:d.text||d.title,cat:x.software_id?'软件':'讨论',likes:x.likes||0,time:x.created_at,raw:x});});
+  DS.discussions.forEach(function(x){
+    var d=splitDisc(x.content||'');
+    var sw=String(x.software_id||''),cat='';
+    if(sw.indexOf('community:')===0)cat=sw.slice(10)||'讨论';
+    else if(sw&&sw!=='community')cat='软件';
+    else cat='讨论';
+    list.push({type:'discuss',id:x.id,title:d.title||'社区讨论',summary:d.text||d.title,cat:cat,likes:x.likes||0,time:x.created_at,raw:x});
+  });
   DS.software.forEach(function(x){list.push({type:'news',id:x.id,title:x.name,summary:x.description||'',cat:x.category||'软件',downloads:x.downloads||0,views:x.views||0,icon:x.icon_url||null,time:x.created_at,raw:x});});
   (DS.announcements||[]).forEach(function(x){list.push({type:'notice',id:x.id,title:cleanTitle(x.title)||'社区公告',summary:textOf(x.content||''),cat:'公告',time:x.created_at,raw:x});});
   list.sort(function(a,b){return new Date(b.time||0)-new Date(a.time||0);});
@@ -710,6 +754,8 @@ function friendly(err){
   if(/weak password/i.test(m))return '密码强度不足';
   if(/rate limit|too many/i.test(m))return '操作过于频繁，稍后再试';
   if(/network|fetch failed|failed to fetch/i.test(m))return '网络异常，请重试';
+  if(/23502|null value in column/i.test(m))return '有必填内容没写进去，请刷新页面后重试';
+  if(/23503|foreign key/i.test(m))return '关联数据不存在，请刷新页面后重试';
   return err.message||'操作失败';
 }
 function bindModals(){
@@ -820,7 +866,7 @@ function bindGlobal(){
         shown=pageSize;renderFeed();
       }
       var p=q.get('post');
-      if(p)openDetail(p,true);
+      if(p)openPost(p,true);
       else if(!$('#cmDetail').classList.contains('hidden'))closeDetail(true);
     }catch(e){}
   });
