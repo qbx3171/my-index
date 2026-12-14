@@ -402,7 +402,10 @@ export function renderCategoryPage(category, rows = []) {
   const label = /(软件|工具|系列)$/.test(category) ? `${category}下载大全` : `${category}软件下载大全`;
   const title = `${label}_共${rows.length}款 - 乐哲软件`;
   const topNames = rows.slice(0, 6).map((r) => pick(r, ["name"])).filter(Boolean);
-  const desc = `乐哲软件${category}分类页，共收录${rows.length}款${category}软件，涵盖${topNames.join("、")}等常用工具，每款软件均标注最新版本号、更新日期与平台兼容性，全部提供高速免费下载与详细安装教程，列表持续更新，帮助你快速找到合适的${category}软件。`;
+  // 「安卓软件」「实用工具」这类分类名本身已含"软件/工具"，再拼一次会出现「7款安卓软件软件」
+  // 只认"软件/工具"结尾；「Adobe系列」「插件管理」这类仍需补"软件"，否则"17款Adobe系列"缺名词
+  const noun = /(软件|工具)$/.test(category) ? "" : "软件";
+  const desc = `乐哲软件${category}分类页，共收录${rows.length}款${category}${noun}，涵盖${topNames.join("、")}等常用工具，每款软件均标注最新版本号、更新日期与平台兼容性，全部提供高速免费下载与详细安装教程，列表持续更新，帮助你快速找到合适的${category}${noun}。`;
   // 分类导语：用真实数据拼，避免与其他分类页雷同（同时解决小分类正文过薄）
   const newest = rows[0] || {};
   const newestName = pick(newest, ["name"]);
