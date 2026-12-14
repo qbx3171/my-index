@@ -405,12 +405,15 @@ function replyItem(r,floor,depth,parent){
   return '<div class="cm-reply'+(depth?' cm-reply-sub':'')+'" data-reply="'+escAttr(r.id)+'">'+
     '<div class="cm-reply-ava">'+av+'</div>'+
     '<div class="cm-reply-main">'+
-      '<div class="cm-reply-meta"><b>'+esc(name)+'</b>'+
-        (depth&&parent?'<span class="cm-reply-to">回复 <b>'+esc(userName(parent.user_id))+'</b></span>':'')+
-        (floor?'<span class="cm-floor">#'+floor+'</span>':'')+
-        '<span class="cm-reply-time">'+ago(r.created_at)+'</span></div>'+
-      '<div class="cm-reply-body">'+clean(r.content)+'</div>'+
-      '<div class="cm-reply-ops"><button type="button" data-rreply="'+escAttr(r.id)+'"><i class="fas fa-reply"></i> 回复</button></div>'+
+      '<b class="cm-reply-name">'+esc(name)+'</b>'+
+      '<div class="cm-reply-body">'+
+        (depth&&parent?'<span class="cm-reply-to">回复 <b>'+esc(userName(parent.user_id))+'</b>：</span>':'')+
+        clean(r.content)+
+      '</div>'+
+      '<div class="cm-reply-ops">'+
+        '<span class="cm-reply-time">'+ago(r.created_at)+'</span>'+
+        '<button type="button" data-rreply="'+escAttr(r.id)+'">回复</button>'+
+      '</div>'+
     '</div></div>';
 }
 function renderReplies(postId){
@@ -418,7 +421,14 @@ function renderReplies(postId){
   var all=descendantsOf(postId);
   var cnt=$('#cmReplyCount');if(cnt)cnt.textContent=all.length;
   if(!all.length){
-    box.innerHTML='<div class="cm-reply-empty"><span>🛋</span><p>还没有回复，来抢第一个沙发</p></div>';
+    box.innerHTML='<div class="cm-reply-empty"><span>还没有评论，</span>'+
+      '<button type="button" class="cm-empty-btn" data-focus-reply="1">来说两句</button></div>';
+    var eb=$('[data-focus-reply]',box);
+    if(eb)eb.onclick=function(){
+      if(!requireLogin())return;
+      var ed=$('#cmReplyInput');
+      if(ed)ed.focus();
+    };
     return;
   }
   var byParent={};
@@ -453,7 +463,7 @@ function updateReplyTarget(){
   }else{
     bar.hidden=true;
     var ed2=$('#cmReplyInput');
-    if(ed2)ed2.setAttribute('data-ph','写下你的回复，和楼主聊聊…');
+    if(ed2)ed2.setAttribute('data-ph','写下你的评论…');
   }
 }
 function updateReplyComposer(){
@@ -468,15 +478,33 @@ function updateReplyComposer(){
       av.classList.add('guest');
     }
   }
-  if(tip)tip.textContent=me?'Ctrl + Enter 快速发送':'登录后即可参与讨论 · Ctrl + Enter 发送';
+  if(tip)tip.textContent=me?'Ctrl + Enter 发送':'登录后可评论 · Ctrl + Enter 发送';
 }
 function fillDiscuss(x){
   var d=splitDisc(x.content||'');
   $('#cmDiscussTitle').textContent=d.title||'社区讨论';
-  $('#cmDiscussBody').innerHTML=d.html||'<p class="cm-discuss-empty">该帖只有标题，暂无更多正文。</p>';
+  var body=$('#cmDiscussBody');
+  if(body)body.innerHTML=d.html||'<p class="cm-discuss-empty">该帖只有标题，暂无更多正文。</p>';
   var n=descendantsOf(String(x.id)).length;
-  $('#cmDiscussMeta').innerHTML='<span class="cm-kind discuss">💭 讨论</span><span>👤 '+esc(userName(x.user_id))+'</span><span>👍 '+(x.likes||0)+'</span><span>💬 '+n+' 回复</span><span>'+ago(x.created_at)+'</span>';
+  var name=userName(x.user_id),pf=profileMap[String(x.user_id)]||{};
+  var ava=pf.avatar_url?'<img src="'+escAttr(pf.avatar_url)+'" alt="">':esc((name.charAt(0)||'友').toUpperCase());
+  var meta=$('#cmDiscussMeta');
+  if(meta)meta.innerHTML=
+    '<span class="cm-d-author"><span class="cm-d-ava">'+ava+'</span><b>'+esc(name)+'</b></span>'+
+    '<span class="cm-d-time">'+ago(x.created_at)+'</span>';
+  var lk=$('#cmActLike');if(lk)lk.textContent=x.likes||0;
+  var cm=$('#cmActCmt');if(cm)cm.textContent=n;
   var cnt=$('#cmReplyCount');if(cnt)cnt.textContent=n;
+}
+function discussUrl(){
+  if(!curDiscussId)return '';
+  return location.origin+'/community.html?post='+encodeURIComponent(curDiscussId);
+}
+function shareDiscuss(){
+  var url=discussUrl();
+  if(!url)return;
+  copyText(url).then(function(){toast('链接已复制，可以分享了');})
+    .catch(function(){toast('复制失败，请手动复制地址栏链接','warning');});
 }
 function openDiscuss(id){
   var x=(DS.discussions||[]).filter(function(d){return String(d.id)===String(id);})[0];
@@ -594,7 +622,12 @@ function splitDisc(html){
       }
     }
   }
-  return {title:title,html:d.innerHTML,text:(d.textContent||'').replace(/\s+/g,' ').trim()};
+  /* 清掉富文本编辑器留下的空段落（<p><br></p>），否则正文下方会多出一大块空白 */
+  Array.prototype.slice.call(d.querySelectorAll('p,div')).forEach(function(el){
+    if(/<(img|video|iframe)\b/i.test(el.innerHTML))return;
+    if(!(el.textContent||'').trim())el.parentNode&&el.parentNode.removeChild(el);
+  });
+  return {title:title,html:d.innerHTML.trim(),text:(d.textContent||'').replace(/\s+/g,' ').trim()};
 }
 function kindLabel(t){return {tutorial:'📖 教程',qa:'💬 问答',discuss:'💭 讨论',news:'📢 资讯',notice:'📢 公告'}[t]||'内容';}
 function itemHref(it){
@@ -882,6 +915,7 @@ function renderDetail(q,id,isHeal){
     copyText(location.origin+'/community.html?post='+encodeURIComponent(id)).then(function(){toast('链接已复制，可直接分享','success');}).catch(function(){toast('复制失败，请手动复制地址栏链接','warning');});
   };
   if(!isHeal){loadAnswers(id);window.scrollTo({top:0,behavior:'smooth'});}
+  else if($('#cmAnswers .cm-skel'))loadAnswers(id);
 }
 /* ---------- 问答详情内联回答框 ---------- */
 function plainPaste(e){
@@ -1008,6 +1042,13 @@ function friendly(err){
 function bindModals(){
   if($('#cmDiscussClose'))$('#cmDiscussClose').onclick=closeDiscuss;
   if($('#cmDiscussOk'))$('#cmDiscussOk').onclick=closeDiscuss;
+  var cl=$('#cmActShare');
+  if(cl)cl.onclick=shareDiscuss;
+  var ac=$('#cmActComment');
+  if(ac)ac.onclick=function(){
+    var rh=$('.cm-reply-head');
+    if(rh)rh.scrollIntoView({behavior:'smooth',block:'start'});
+  };
   /* 讨论区回复：发送按钮 / Ctrl+Enter / 取消"回复某人" */
   var rSend=$('#cmReplySend');if(rSend)rSend.onclick=sendReply;
   var rCancel=$('#cmReplyCancel');
@@ -1033,7 +1074,12 @@ function bindModals(){
     eye.innerHTML='<i class="fas fa-eye'+(show?'-slash':'')+'"></i>';
     inp.focus();
   };
-  $$('.cm-modal').forEach(function(m){m.addEventListener('click',function(e){if(e.target===m)m.classList.remove('open');});});
+  $$('.cm-modal').forEach(function(m){m.addEventListener('click',function(e){
+    if(e.target!==m)return;
+    if(m.id==='cmDiscussModal'){closeDiscuss();return;}
+    m.classList.remove('open');
+    if(!$$('.cm-modal.open').length)document.body.classList.remove('cm-lock');
+  });});
   $$('.cm-editor-tools button').forEach(function(b){
     b.onclick=function(){
       var ed=b.closest('.cm-editor').querySelector('.cm-editor-content');ed.focus();
