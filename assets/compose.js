@@ -113,6 +113,23 @@ function friendly(err){
   return err.message||'操作失败';
 }
 
+/* ---------- 内容治理：发布前自检 ---------- */
+var MOD_KIND={dirty:'不文明用语',ads:'引流广告',custom:'违规内容'};
+function modBlockMsg(res){
+  var hits=(res&&res.hits)||[],first=hits[0];
+  if(!first)return '内容不符合社区规范，请修改后再发';
+  return '内容里有'+(MOD_KIND[first.kind]||'违规词')+'「'+first.term+'」，改掉之后再发';
+}
+function modCheck(text,where){
+  if(!sb)return Promise.resolve({status:'ok'});
+  var t=String(text||'').trim();
+  if(!t)return Promise.resolve({status:'ok'});
+  return sb.rpc('moderation_check',{p_text:t,p_where:where||'',p_log:true}).then(function(r){
+    if(r&&r.error)return {status:'ok'};        /* 治理表还没建：不挡用户 */
+    return (r&&r.data)||{status:'ok'};
+  }).catch(function(){return {status:'ok'};});
+}
+
 /* ---------- 登录弹窗 ---------- */
 function authMsg(t,ok){var el=$('#cmAuthMsg');if(!el)return;el.textContent=t||'';el.className='cm-auth-msg'+(ok?' ok':'');}
 function setAuthMode(m){
@@ -366,26 +383,48 @@ function publish(){
     /* software_id 是 NOT NULL 列：社区帖统一写 community:<分类>，社区页据此显示分类并可筛选 */
     payload={user_id:me.id,software_id:'community:'+state.cat,content:'<h2>'+esc(title)+'</h2>'+html,likes:0};
   }
-  var q2=sb.from(table).insert([payload]);
-  if(q2&&q2.select)q2=q2.select('id');
-  q2.then(function(r){
-    btn.disabled=false;btn.innerHTML=old;
-    if(r.error){
-      var msg=friendly(r.error);
-      if(/权限/.test(msg))msg='当前账号没有发布权限，请重新登录后再试';
-      toast('发布失败：'+msg,'error');
+  var doPublish=function(){
+    btn.innerHTML='<i class="fas fa-spinner fa-spin"></i> 发布中…';
+    var q2=sb.from(table).insert([payload]);
+    if(q2&&q2.select)q2=q2.select('id');
+    q2.then(function(r){
+      btn.disabled=false;btn.innerHTML=old;
+      if(r.error){
+        var msg=friendly(r.error);
+        if(/权限/.test(msg))msg='当前账号没有发布权限，请重新登录后再试';
+        toast('发布失败：'+msg,'error');
+        return;
+      }
+      try{
+        sessionStorage.setItem('cm_flash',JSON.stringify({msg:state.type==='qa'?'发布成功，已进入问答频道':'发布成功，已进入讨论频道',type:'success'}));
+      }catch(e){}
+      clearDraft();
+      var newId=r.data&&r.data[0]&&r.data[0].id;
+      var url='/community.html?feed='+(state.type==='qa'?'qa':'discuss')+(newId!=null&&newId!==''?'&post='+encodeURIComponent(newId):'');
+      location.href=url;
+    }).catch(function(e){
+      btn.disabled=false;btn.innerHTML=old;
+      toast('发布失败：'+friendly(e),'error');
+    });
+  };
+  btn.innerHTML='<i class="fas fa-spinner fa-spin"></i> 检查中…';
+  modCheck(title+' '+plainOf(html),'post').then(function(res){
+    if(res.status==='mute'||res.status==='ban'){
+      btn.disabled=false;btn.innerHTML=old;
+      var when=res.forever?'永久':(res.until?'至 '+String(res.until).slice(0,10):'');
+      toast((res.status==='ban'?'账号已被封禁':'账号禁言中')+(when?'（'+when+'）':'')+'，暂时不能发布','error');
       return;
     }
-    try{
-      sessionStorage.setItem('cm_flash',JSON.stringify({msg:state.type==='qa'?'发布成功，已进入问答频道':'发布成功，已进入讨论频道',type:'success'}));
-    }catch(e){}
-    clearDraft();
-    var newId=r.data&&r.data[0]&&r.data[0].id;
-    var url='/community.html?feed='+(state.type==='qa'?'qa':'discuss')+(newId!=null&&newId!==''?'&post='+encodeURIComponent(newId):'');
-    location.href=url;
-  }).catch(function(e){
-    btn.disabled=false;btn.innerHTML=old;
-    toast('发布失败：'+friendly(e),'error');
+    if(res.status==='block'){
+      btn.disabled=false;btn.innerHTML=old;
+      toast(modBlockMsg(res),'error');
+      return;
+    }
+    if(res.status==='warn'){
+      var hits=(res.hits||[]);
+      if(hits.length)toast('提醒：内容里有「'+hits[0].term+'」，请注意社区规范','warning');
+    }
+    doPublish();
   });
 }
 

@@ -289,6 +289,63 @@ function toggleLike(id,btn){
   });
 }
 
+/* ---------- 内容治理：发帖前自检 + 禁言/封号状态 ---------- */
+var myPen=null;                       /* {status:'mute'|'ban', reason, until, forever} */
+var MOD_KIND={dirty:'不文明用语',ads:'引流广告',custom:'违规内容'};
+function modBlockMsg(res){
+  var hits=(res&&res.hits)||[],first=hits[0];
+  if(!first)return '内容不符合社区规范，请修改后再发';
+  return '内容里有'+(MOD_KIND[first.kind]||'违规词')+'「'+first.term+'」，改掉之后再发';
+}
+/* 发帖前问一次服务端：ok / warn（放行但提示）/ block（拦）/ mute|ban（被限制） */
+function checkContent(html,where){
+  if(!sb)return Promise.resolve({status:'ok'});
+  var txt=textOf(html);
+  if(!txt)return Promise.resolve({status:'ok'});
+  return sb.rpc('moderation_check',{p_text:txt,p_where:where||'',p_log:true}).then(function(r){
+    if(r&&r.error)return {status:'ok'};        /* 表/函数还没建：不挡用户 */
+    return (r&&r.data)||{status:'ok'};
+  }).catch(function(){return {status:'ok'};});
+}
+/* 命中提醒词时给一句轻提示，然后照样发 */
+function modWarnToast(res){
+  var hits=(res&&res.hits)||[];
+  if(!hits.length)return;
+  toast('提醒：内容里有「'+hits[0].term+'」，请注意社区规范','warning');
+}
+function paintPenalty(){
+  var old=$('#cmPenBanner');
+  if(old)old.parentNode.removeChild(old);
+  var ed=$('#cmReplyInput'),send=$('#cmReplySend');
+  if(!myPen){
+    if(ed){ed.setAttribute('contenteditable','true');ed.removeAttribute('data-pen');}
+    return;
+  }
+  var isBan=myPen.status==='ban';
+  var when=myPen.forever?'永久':(myPen.until?fmtTime(myPen.until):'');
+  var bar=document.createElement('div');
+  bar.id='cmPenBanner';
+  bar.className='cm-pen-banner'+(isBan?' is-ban':'');
+  bar.innerHTML='<b>'+(isBan?'账号已被封禁':'账号已被禁言')+'</b>'
+    +'<span>'+(myPen.reason?esc(myPen.reason):'违反社区规范')+(when?' · '+(myPen.forever?'永久':when+' 解除'):'')+'</span>'
+    +'<em>'+(isBan?'解封前不能发布任何内容':'期间可以浏览，但不能发帖、评论、回答')+'</em>';
+  document.body.appendChild(bar);
+  if(ed){ed.setAttribute('contenteditable','false');ed.setAttribute('data-pen',myPen.status);}
+  if(send)send.disabled=true;
+}
+function applyPenalty(pen){
+  myPen=(pen&&pen.status&&pen.status!=='ok')?pen:null;
+  paintPenalty();
+  if(myPen&&typeof syncSendState==='function')syncSendState();
+}
+function loadPenalty(){
+  if(!sb||!me){applyPenalty(null);return Promise.resolve();}
+  return sb.rpc('my_punishment').then(function(r){
+    if(r&&r.error)return;                   /* 函数还没建：静默 */
+    applyPenalty(r.data||{status:'ok'});
+  }).catch(function(){});
+}
+
 /* ---------- Supabase ---------- */
 function initSb(){
   var tries=0;
@@ -306,13 +363,14 @@ function onReady(){
   sb.auth.getSession().then(function(r){
     me=(r.data&&r.data.session&&r.data.session.user)||null;
     renderUser();
-    syncMyLikes().then(function(){loadAll();},function(){loadAll();});
+    syncMyLikes().then(function(){return loadPenalty();}).then(function(){loadAll();},function(){loadAll();});
   });
   sb.auth.onAuthStateChange(function(_e,sess){
     var had=!!me;
     me=(sess&&sess.user)||null;renderUser();renderCheckin();
+    if(!me)applyPenalty(null);
     if(me&&!had){
-      syncMyLikes().then(function(){
+      syncMyLikes().then(function(){return loadPenalty();}).then(function(){
         if(curDiscussId==null)return;
         var p=(DS.discussions||[]).filter(function(d){return String(d.id)===String(curDiscussId);})[0];
         if(p){fillDiscuss(p);renderReplies(String(curDiscussId));}
@@ -877,6 +935,7 @@ function updateReplyTarget(){
 function syncSendState(){
   var ed=$('#cmReplyInput'),btn=$('#cmReplySend');
   if(!ed||!btn||btn.dataset.busy==='1')return;
+  if(myPen){btn.disabled=true;return;}
   var v=ed.innerHTML||'';
   btn.disabled=!textOf(v)&&!/<img\b/i.test(v);
 }
@@ -975,10 +1034,22 @@ function sendReply(){
     var sc=$('.cm-discuss-scroll');
     if(sc)sc.scrollTop=sc.scrollHeight;
   };
-  sb.from('software_discussions').insert([payload]).select('*').then(function(r){
-    if(r&&r.error){done(false,null,r.error);return;}
-    done(true,rows(r)[0]||null);
-  }).catch(function(e){done(false,null,e);});
+  var sendIt=function(){
+    sb.from('software_discussions').insert([payload]).select('*').then(function(r){
+      if(r&&r.error){done(false,null,r.error);return;}
+      done(true,rows(r)[0]||null);
+    }).catch(function(e){done(false,null,e);});
+  };
+  checkContent(html,'reply').then(function(res){
+    if(res.status==='mute'||res.status==='ban'){
+      applyPenalty(res);
+      done(false,null,{message:'当前账号被限制发言，暂时不能回复'});
+      return;
+    }
+    if(res.status==='block'){done(false,null,{message:modBlockMsg(res)});return;}
+    if(res.status==='warn')modWarnToast(res);
+    sendIt();
+  });
 }
 function updateStats(){
   var set=function(id,v){var el=$(id);if(el)el.textContent=v;};
@@ -1370,10 +1441,18 @@ function sendAnswerInline(qid){
       var row=pickOne(r2);if(!r2.error&&row)sb.from('questions').update({answers_count:(parseInt(row.answers_count,10)||0)+1}).eq('id',qid).then(function(){});
     });
   };
-  sb.from('answers').insert([{question_id:qid,body:html,votes:0}]).then(function(r){
-    if(r&&r.error){done(false,r.error);return;}
-    done(true);
-  }).catch(function(e){done(false,e);});
+  var sendIt=function(){
+    sb.from('answers').insert([{question_id:qid,body:html,votes:0}]).then(function(r){
+      if(r&&r.error){done(false,r.error);return;}
+      done(true);
+    }).catch(function(e){done(false,e);});
+  };
+  checkContent(html,'answer').then(function(res){
+    if(res.status==='mute'||res.status==='ban'){applyPenalty(res);done(false,{message:'当前账号被限制发言，暂时不能回答'});return;}
+    if(res.status==='block'){done(false,{message:modBlockMsg(res)});return;}
+    if(res.status==='warn')modWarnToast(res);
+    sendIt();
+  });
 }
 function closeDetail(fromUrl){
   $('#cmDetail').classList.add('hidden');$('#cmDetail').innerHTML='';
@@ -1567,14 +1646,23 @@ function bindModals(){
     var ed=$('#cmAnswerBody'),body=ed.innerHTML,bodyText=ed.innerText.trim();
     if(!bodyText&&!/<img\b/i.test(body)){toast('请填写回答内容','warning');return;}
     var btn=this;btn.disabled=true;btn.textContent='提交中…';
-    sb.from('answers').insert([{question_id:qid,body:clean(body),votes:0}]).then(function(r){
-      btn.disabled=false;btn.textContent='发布回答';
-      if(r.error){toast('回答失败：'+friendly(r.error),'error');return;}
-      closeAnswer();$('#cmAnswerBody').innerHTML='';toast('回答成功！');addExp(5);
-      sb.from('questions').select('answers_count').eq('id',qid).then(function(r2){
-        var row=pickOne(r2);if(!r2.error&&row)sb.from('questions').update({answers_count:(parseInt(row.answers_count,10)||0)+1}).eq('id',qid).then(function(){});
-      });
-      loadAnswers(qid);loadAll();
+    var reset=function(){btn.disabled=false;btn.textContent='发布回答';};
+    var sendIt=function(){
+      sb.from('answers').insert([{question_id:qid,body:clean(body),votes:0}]).then(function(r){
+        reset();
+        if(r.error){toast('回答失败：'+friendly(r.error),'error');return;}
+        closeAnswer();$('#cmAnswerBody').innerHTML='';toast('回答成功！');addExp(5);
+        sb.from('questions').select('answers_count').eq('id',qid).then(function(r2){
+          var row=pickOne(r2);if(!r2.error&&row)sb.from('questions').update({answers_count:(parseInt(row.answers_count,10)||0)+1}).eq('id',qid).then(function(){});
+        });
+        loadAnswers(qid);loadAll();
+      }).catch(function(e){reset();toast('回答失败：'+friendly(e),'error');});
+    };
+    checkContent(clean(body),'answer').then(function(res){
+      if(res.status==='mute'||res.status==='ban'){reset();applyPenalty(res);toast('当前账号被限制发言，暂时不能回答','error');return;}
+      if(res.status==='block'){reset();toast(modBlockMsg(res),'error');return;}
+      if(res.status==='warn')modWarnToast(res);
+      sendIt();
     });
   };
 }
