@@ -8,13 +8,13 @@
 <link rel="canonical" href="https://www.lezhesoft.cn/community.html">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230077ff'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-size='40' font-family='Arial,sans-serif' font-weight='700' fill='white'%3E%E4%B9%90%3C/text%3E%3C/svg%3E">
 <script>if(location.protocol==="http:"&&/(^|\.)lezhesoft\.cn$/.test(location.hostname))location.replace("https://"+location.host+location.pathname+location.search+location.hash);</script>
-<link rel="stylesheet" href="/assets/community.css?v=20261214k">
+<link rel="stylesheet" href="/assets/community.css?v=20261214l">
 <script>
 /* Font Awesome 多 CDN 备份加载（与首页一致） */
 (function(){var urls=['https://cdn.bootcdn.net/ajax/libs/font-awesome/6.5.0/css/all.min.css','https://registry.npmmirror.com/@fortawesome/fontawesome-free/6.5.0/files/css/all.min.css','https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.0/css/all.min.css','https://unpkg.com/@fortawesome/fontawesome-free@6.5.0/css/all.min.css'];var i=0;function load(){if(i>=urls.length)return;var l=document.createElement('link');l.rel='stylesheet';l.href=urls[i++];l.onload=function(){};l.onerror=load;document.head.appendChild(l);}load();})();
 </script>
 <script src="/supabase.umd.js" defer></script>
-<script src="/assets/community.js?v=20261214k" defer></script>
+<script src="/assets/community.js?v=20261214l" defer></script>
 </head>
 <body>
 
@@ -193,6 +193,10 @@
         <div class="cm-reply-ava" id="cmReplyAvatar"><i class="fas fa-user"></i></div>
         <div class="cm-reply-field">
           <div class="cm-reply-input" id="cmReplyInput" contenteditable="true" role="textbox" aria-label="回复内容" data-ph="写下你的评论…" spellcheck="false"></div>
+          <div class="cm-reply-tools">
+            <button type="button" class="cm-tool" id="cmReplyEmoji" title="插入表情" aria-label="插入表情"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r=".85" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r=".85" fill="currentColor" stroke="none"/><path d="M8.4 14.6c.9 1.15 2.15 1.75 3.6 1.75s2.7-.6 3.6-1.75"/></svg></button>
+            <button type="button" class="cm-tool" id="cmReplyImg" title="上传图片 / 直接 Ctrl+V 粘贴截图" aria-label="上传图片"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.6"/><circle cx="9" cy="10" r="1.5"/><path d="M4.4 17.1l4.2-3.9a1.9 1.9 0 0 1 2.5 0l3.1 2.9 2-1.8a1.9 1.9 0 0 1 2.5 0l1.4 1.3"/></svg></button>
+          </div>
           <button type="button" class="cm-send" id="cmReplySend" title="Ctrl + Enter 发送">发布</button>
         </div>
       </div>
@@ -211,6 +215,8 @@
           <button type="button" data-cmd="italic" title="斜体"><i>I</i></button>
           <button type="button" data-cmd="insertUnorderedList" title="列表">☰</button>
           <button type="button" data-cmd="createLink" title="链接">🔗</button>
+          <button type="button" data-media="emoji" title="插入表情" aria-label="插入表情"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r=".85" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r=".85" fill="currentColor" stroke="none"/><path d="M8.4 14.6c.9 1.15 2.15 1.75 3.6 1.75s2.7-.6 3.6-1.75"/></svg></button>
+          <button type="button" data-media="image" title="上传图片 / 直接 Ctrl+V 粘贴截图" aria-label="上传图片"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.6"/><circle cx="9" cy="10" r="1.5"/><path d="M4.4 17.1l4.2-3.9a1.9 1.9 0 0 1 2.5 0l3.1 2.9 2-1.8a1.9 1.9 0 0 1 2.5 0l1.4 1.3"/></svg></button>
         </div>
         <div class="cm-editor-content" id="cmAnswerBody" contenteditable="true" data-ph="分享你的解决方法或经验…"></div>
       </div>
@@ -218,6 +224,13 @@
     <div class="cm-modal-foot"><button class="btn" id="cmAnswerCancel">取消</button><button class="btn btn-primary" id="cmAnswerSubmit">发布回答</button></div>
   </div>
 </div>
+
+<!-- 图片查看器 -->
+<div class="cm-imgview" id="cmImgView" hidden>
+  <button type="button" class="cm-imgview-x" id="cmImgViewClose" aria-label="关闭">&times;</button>
+  <img alt="图片预览">
+</div>
+<input type="file" id="cmImgPick" accept="image/*" multiple hidden>
 
 <!-- 登录 / 注册弹窗 -->
 <div class="cm-modal" id="cmLoginModal">
