@@ -545,8 +545,13 @@ function initMediaUI(){
     closeEmoji();
   });
   document.addEventListener('keydown',function(e){
-    if(e.key==='Escape'){closeEmoji();closeImgView();}
-  });
+    if(e.key!=='Escape'&&e.keyCode!==27)return;
+    var hit=false;
+    if(emojiPanel&&!emojiPanel.hidden){closeEmoji();hit=true;}
+    var iv=$('#cmImgView');
+    if(iv&&!iv.hidden){closeImgView();hit=true;}
+    if(hit){e.stopPropagation();e.preventDefault();}
+  },true);
   document.addEventListener('click',function(e){
     var img=e.target.closest('.cm-reply-body img, .cm-discuss-body img');
     if(!img||!img.src)return;
@@ -790,7 +795,8 @@ function openDiscuss(id){
   curDiscussId=String(id);
   curDiscussAuthor=x.user_id||null;
   replyTarget=null;updateReplyTarget();
-  var ed=$('#cmReplyInput');if(ed)ed.innerHTML='';
+  var ed=$('#cmReplyInput');
+  if(ed&&ed.dataset.pid!==String(id)){ed.innerHTML='';ed.dataset.pid=String(id);savedRange=null;}
   syncSendState();
   fillDiscuss(x);
   updateReplyComposer();
