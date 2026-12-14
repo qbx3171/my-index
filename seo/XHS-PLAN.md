@@ -51,7 +51,7 @@
 | 32 | 2026-12-11 | 五 | Mac窗口乱？我靠它一秒排好 | 人设 | Moom 软件窗口管理 | Moom使用教程：Mac窗口管理与自定义布局快捷键 | 待写 |
 | 33 | 2026-12-12 | 六 | Mac上跑安卓，我试了这几款 | 合集 | MuMuPlayer Pro 网易MuMu安卓模拟器 | MuMuPlayer Pro使用教程：Mac上安卓模拟器的安装与多开 | 待写 |
 | 34 | 2026-12-13 | 日 | 文件找不到？秒搜靠它 | 痛点 | Everything | Everything使用教程：文件名秒搜与搜索语法入门 | 待写 |
-| 35 | 2026-12-14 | 一 | AI修图实测：Luminar Neo | AI实测 | Luminar Neo AI照片编辑 绿色便携版 | Luminar Neo使用教程：AI照片编辑的常用调整流程 | 待写 |
+| 35 | 2026-12-14 | 一 | AI修图实测：Luminar Neo | AI实测 | Luminar Neo AI照片编辑 绿色便携版 | Luminar Neo使用教程：AI照片编辑的常用调整流程 | 已写 2026-12-14 · 58c3883e |
 
 ## 三、7 天方向轮换模板（表用尽时按此续排）
 

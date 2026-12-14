@@ -295,6 +295,9 @@ const DATA_MASTERS = [
   { table: "software", id: "d05e874d28573342261a189c", field: "description", file: "desc-master-d05e874d.txt" },
   // 该页描述 693 字，传输层随机截断频率高（2026-11-06 起用母本兜底，消除生成非幂等）
   { table: "software", id: "ba65264357f25999f28052c1", field: "description", file: "desc-master-ba652643.txt" },
+  // Luminar Neo 教程（2026-12-14 新增，排期第 35 行）：长中文正文传输易损坏，母本兜底
+  { table: "tutorials", id: "58c3883e-6abc-4914-b63a-748a4f1e851c", field: "content", file: "content-master-58c3883e.txt" },
+  { table: "tutorials", id: "58c3883e-6abc-4914-b63a-748a4f1e851c", field: "summary", file: "summary-master-58c3883e.txt" },
 ];
 const coveredByMaster = new Set();
 for (const m of DATA_MASTERS) {
