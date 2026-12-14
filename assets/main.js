@@ -443,9 +443,26 @@ else if(!img.complete)arm(6000);
 })(imgs[i]);
 }
 }
+/* 容错：历史生成脚本会把一批友链写到 #friendLinks 外面，属残留节点，
+   这里只清理「既不在友链容器、也不在操作区(赞助/地图)」的胶囊，避免重复显示。 */
+function cleanStrayFriendChips(){
+var box=document.getElementById('friendLinks');
+if(!box)return;
+var foot=document.querySelector('footer.footer');
+if(!foot)return;
+var extra=foot.querySelector('.fl-extra');
+var chips=foot.querySelectorAll('.fl-chip');
+for(var i=0;i<chips.length;i++){
+var c=chips[i];
+if(box.contains(c))continue;
+if(extra&&extra.contains(c))continue;
+if(c.parentNode)c.parentNode.removeChild(c);
+}
+}
 function renderFriendLinks(){
 var box=document.getElementById('friendLinks');
 if(!box||!supabaseClient||IS_LOCAL_PREVIEW)return;
+try{cleanStrayFriendChips();}catch(e){}
 try{
 Promise.all([
 supabaseClient.from('friend_links').select('*').eq('active',true).order('sort',{ascending:true}).order('created_at',{ascending:true}),

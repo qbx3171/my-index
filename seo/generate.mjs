@@ -595,6 +595,21 @@ function flIconHtml(url, man, custom) {
     return `<img class="fl-ico fl-ico-img" src="${navEsc(src)}" alt="" width="19" height="19" loading="lazy" decoding="async" data-fb="${b || "link"}">`;
   return `<svg class="fl-ico" aria-hidden="true" focusable="false"><use href="#fli-${b || "link"}"></use></svg>`;
 }
+/* 替换 #friendLinks 整段：胶囊内部也有 <span>，不能用「第一个 </span>」当结束标记，
+   否则每次生成都会把新胶囊插在旧胶囊前面、留下残余，越跑越多（2026-12-14 修复）。 */
+function replaceFriendLinkSpan(html, inner) {
+  const m = /<span id="friendLinks"[^>]*>/.exec(html);
+  if (!m) return html;
+  const from = m.index + m[0].length;
+  const tagRe = /<\/?span\b[^>]*>/gi;
+  tagRe.lastIndex = from;
+  let depth = 1, t;
+  while ((t = tagRe.exec(html))) {
+    if (/^<span\b/i.test(t[0])) depth++;
+    else if (--depth === 0) return html.slice(0, from) + inner + html.slice(t.index + t[0].length);
+  }
+  return html;
+}
 function flChipHtml(name, url, man, custom) {
   const u = navEsc(String(url).trim());
   const b = flBrandOf(u);
@@ -689,10 +704,7 @@ try {
     const flHtml = friendLinks
       .map((f) => flChipHtml(f.name, f.url, friendLogoManifest, f.logo))
       .join("");
-    idx = idx.replace(
-      /(<span id="friendLinks"[^>]*>)[\s\S]*?(<\/span>)/,
-      (m, o, cl) => o + flHtml + cl
-    );
+    idx = replaceFriendLinkSpan(idx, flHtml);
     console.log(`友链静态同步：${friendLinks.length} 条`);
   }
   // <a> 需要去掉默认下划线与链接色，其余样式沿用 .category-item-side
