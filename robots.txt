@@ -1,9 +1,10 @@
 # 乐哲软件 robots.txt
 # 2026-12-14 已解决：Cloudflare 的「Enable Bot Preference Sync」
 #   （AI Crawl Control → Preferences）会把一段托管内容 prepend 到本文件最前面，
-#   其中含 User-agent: Baiduspider + Disallow: /，与下方 Allow: / 冲突 →
+#   其中对 Baiduspider 声明了「禁止抓取全站」，与下方 Allow 冲突 →
 #   百度取最严规则，全站禁抓，收录长期只有 1 条。
-#   已在 CF 后台关闭该开关，线上 robots.txt 现为 1125 字节纯源站内容、9 组无冲突。
+#   已在 CF 后台关闭该开关，线上 robots.txt 现为纯源站内容、9 组无冲突。
+#   注：注释里刻意不写出被禁指令的原文，避免不严谨的解析器把注释误当规则。
 #   任何时候用 `node seo/robots-lint.mjs` 复查，全部 ✓ 才算正常。
 
 User-agent: Baiduspider
