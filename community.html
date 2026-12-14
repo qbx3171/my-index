@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light"><head><meta charset="UTF-8">
+<title>乐哲社区 - 教程·问答·交流</title>
+<meta name="description" content="乐哲社区是软件安装教程、使用技巧与问题互助交流平台，聚合全站教程、问答、软件讨论与资讯速递，涵盖 Adobe、Office、设计、开发、办公、媒体等分类。">
+<meta name="keywords" content="乐哲社区,软件问答,安装教程,Adobe问题,Office激活,软件使用交流,软件资讯">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="canonical" href="https://www.lezhesoft.cn/community.html">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230077ff'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-size='40' font-family='Arial,sans-serif' font-weight='700' fill='white'%3E%E4%B9%90%3C/text%3E%3C/svg%3E">
+<script>if(location.protocol==="http:"&&/(^|\.)lezhesoft\.cn$/.test(location.hostname))location.replace("https://"+location.host+location.pathname+location.search+location.hash);</script>
+<link rel="stylesheet" href="/assets/community.css">
+<script>
+/* Font Awesome 多 CDN 备份加载（与首页一致） */
+(function(){var urls=['https://cdn.bootcdn.net/ajax/libs/font-awesome/6.5.0/css/all.min.css','https://registry.npmmirror.com/@fortawesome/fontawesome-free/6.5.0/files/css/all.min.css','https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.0/css/all.min.css','https://unpkg.com/@fortawesome/fontawesome-free@6.5.0/css/all.min.css'];var i=0;function load(){if(i>=urls.length)return;var l=document.createElement('link');l.rel='stylesheet';l.href=urls[i++];l.onload=function(){};l.onerror=load;document.head.appendChild(l);}load();})();
+</script>
+<script src="/supabase.umd.js" defer></script>
+<script src="/assets/community.js" defer></script>
+</head>
+<body>
+
+<!-- 顶部导航 -->
+<header class="cm-topbar">
+  <div class="cm-topbar-inner">
+    <a class="cm-logo" href="/"><span class="mark">乐</span><span class="main">乐哲社区</span></a>
+    <nav class="cm-nav">
+      <a href="/">主站首页</a>
+      <a href="/community.html?feed=tutorial">安装教程</a>
+      <a href="/community.html?feed=qa">问答互助</a>
+    </nav>
+    <span class="cm-top-spacer"></span>
+    <button class="cm-icon-btn" id="headerThemeBtn" title="切换主题" aria-label="切换主题"><i class="fas fa-moon"></i></button>
+    <a href="/" class="cm-back-home"><i class="fas fa-arrow-left"></i> 返回主站</a>
+    <div class="cm-user" id="cmUser"><button class="btn btn-sm btn-primary" id="cmLogin">登录 / 注册</button></div>
+  </div>
+</header>
+
+<!-- 品牌横幅：小米社区式简洁清爽 -->
+<section class="cm-banner">
+  <div class="cm-banner-inner">
+    <div class="cm-banner-copy">
+      <div class="cm-banner-tag"><i class="fas fa-seedling"></i> 欢迎来到乐哲社区</div>
+      <h1>乐哲<span>社区</span></h1>
+      <p>教程、问答、技巧、资讯一站汇聚，和百万创作者一起，把软件用得更顺手。</p>
+      <div class="cm-banner-stats">
+        <div class="cm-bstat"><b id="statTut">—</b><span>篇教程</span></div>
+        <div class="cm-bstat"><b id="statQ">—</b><span>个问答</span></div>
+        <div class="cm-bstat"><b id="statDis">—</b><span>条讨论</span></div>
+        <div class="cm-bstat"><b id="statMembers">—</b><span>位成员</span></div>
+      </div>
+    </div>
+    <div class="cm-banner-art" aria-hidden="true">
+      <div class="cm-scene">
+        <div class="sc-card sc-a"><span class="sc-av av1">乐</span><span class="sc-lines"><i></i><i></i></span></div>
+        <div class="sc-card sc-b"><span class="sc-av av2">创</span><span class="sc-lines"><i></i><i></i></span></div>
+        <div class="sc-card sc-c"><span class="sc-av av3">答</span><span class="sc-lines"><i></i><i></i></span></div>
+        <div class="sc-bubble b1"><i class="fas fa-book-open"></i></div>
+        <div class="sc-bubble b2"><i class="fas fa-comments"></i></div>
+        <div class="sc-bubble b3"><i class="fas fa-heart"></i></div>
+        <div class="sc-heart"><i class="fas fa-heart"></i></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<main class="cm-wrap">
+
+  <!-- 快捷入口（玻璃拟态信息卡） -->
+  <section class="cm-quick" id="cmQuick">
+    <button class="cm-quick-item" data-nav="tutorial"><span class="qi ico-blue"><i class="fas fa-book-open"></i></span><span class="qi-text"><b>教程中心</b><small id="qTut">精选指南</small></span><span class="qi-arrow"><i class="fas fa-arrow-up-right"></i></span></button>
+    <button class="cm-quick-item" data-nav="qa"><span class="qi ico-green"><i class="fas fa-circle-question"></i></span><span class="qi-text"><b>问答互助</b><small id="qQa">有问必答</small></span><span class="qi-arrow"><i class="fas fa-arrow-up-right"></i></span></button>
+    <button class="cm-quick-item" data-nav="discuss"><span class="qi ico-purple"><i class="fas fa-comments"></i></span><span class="qi-text"><b>软件讨论</b><small id="qDis">交流心得</small></span><span class="qi-arrow"><i class="fas fa-arrow-up-right"></i></span></button>
+    <button class="cm-quick-item" data-nav="news"><span class="qi ico-orange"><i class="fas fa-newspaper"></i></span><span class="qi-text"><b>资讯速递</b><small>上新动态</small></span><span class="qi-arrow"><i class="fas fa-arrow-up-right"></i></span></button>
+    <button class="cm-quick-item" id="quickCheckin"><span class="qi ico-pink"><i class="fas fa-calendar-check"></i></span><span class="qi-text"><b>每日签到</b><small>领成长值</small></span><span class="qi-arrow"><i class="fas fa-arrow-up-right"></i></span></button>
+    <button class="cm-quick-item" data-nav="rank"><span class="qi ico-gold"><i class="fas fa-trophy"></i></span><span class="qi-text"><b>贡献榜</b><small>看大牛</small></span><span class="qi-arrow"><i class="fas fa-arrow-up-right"></i></span></button>
+  </section>
+
+  <div class="cm-columns">
+    <!-- 左：信息流 -->
+    <div class="cm-main-col">
+      <div class="cm-feed-head">
+        <div class="cm-tabs" id="cmTabs">
+          <button class="cm-tab active" data-feed="all"><i class="fas fa-layer-group"></i> 推荐</button>
+          <button class="cm-tab" data-feed="tutorial"><i class="fas fa-book"></i> 教程</button>
+          <button class="cm-tab" data-feed="qa"><i class="fas fa-comments"></i> 问答</button>
+          <button class="cm-tab" data-feed="discuss"><i class="fas fa-message"></i> 讨论</button>
+          <button class="cm-tab" data-feed="news"><i class="fas fa-bullhorn"></i> 资讯</button>
+        </div>
+        <div class="cm-feed-tools">
+          <div class="cm-search"><i class="fas fa-magnifying-glass"></i><input type="text" id="cmSearchInput" placeholder="搜索教程、问答、讨论…"></div>
+          <button class="btn btn-primary" id="cmNewBtn"><i class="fas fa-plus"></i> 我要提问</button>
+        </div>
+      </div>
+
+      <div id="cmListWrap">
+        <div class="cm-list" id="cmList"><div class="cm-skel"></div><div class="cm-skel"></div><div class="cm-skel"></div></div>
+        <button class="cm-loadmore" id="cmLoadMore" style="display:none">加载更多 <i class="fas fa-chevron-down"></i></button>
+      </div>
+      <div id="cmDetail" class="hidden"></div>
+    </div>
+
+    <!-- 右：侧栏 -->
+    <aside class="cm-side-col">
+      <!-- 签到卡 -->
+      <div class="cm-card-side cm-checkin-card">
+        <div class="ci-head"><span><i class="fas fa-calendar-day"></i> 每日签到</span><span class="ci-streak" id="ciStreak">连续 0 天</span></div>
+        <div class="ci-body">
+          <div class="ci-level">
+            <div class="ci-avatar"><i class="fas fa-user-astronaut"></i></div>
+            <div class="ci-level-info"><div class="ci-lv" id="ciLevel">Lv.1 见习成员</div><div class="ci-exp"><span id="ciExp">0</span> 成长值</div></div>
+          </div>
+          <div class="ci-progress"><span id="ciBar" style="width:0%"></span></div>
+          <div class="ci-next" id="ciNext">再获 100 成长值升级</div>
+          <button class="ci-btn" id="ciBtn">签到领 +10 成长值</button>
+        </div>
+      </div>
+
+      <!-- 热榜 -->
+      <div class="cm-card-side cm-rank-card">
+        <div class="cs-title"><i class="fas fa-fire"></i> 社区热榜 <span class="cs-sub">近 30 天</span></div>
+        <ol class="cm-rank-list" id="cmRankList"><li class="cm-skel-line"></li><li class="cm-skel-line"></li><li class="cm-skel-line"></li></ol>
+      </div>
+
+      <!-- 分类导航 -->
+      <div class="cm-card-side cm-cat-card">
+        <div class="cs-title"><i class="fas fa-grip"></i> 内容分类</div>
+        <div class="cm-cat-grid" id="cmCatGrid">
+          <button data-cat="设计"><i class="fas fa-palette"></i>设计</button>
+          <button data-cat="开发"><i class="fas fa-code"></i>开发</button>
+          <button data-cat="办公"><i class="fas fa-briefcase"></i>办公</button>
+          <button data-cat="媒体"><i class="fas fa-film"></i>媒体</button>
+          <button data-cat="实用"><i class="fas fa-wrench"></i>实用</button>
+          <button data-cat="图像处理"><i class="fas fa-image"></i>图像</button>
+        </div>
+      </div>
+
+      <!-- 公告 -->
+      <div class="cm-card-side cm-notice-card">
+        <div class="cs-title"><i class="fas fa-bullhorn"></i> 社区公告</div>
+        <div class="cm-notice-body">
+          <p><span class="dot"></span>文明交流，提问前先搜索，避免重复发帖</p>
+          <p><span class="dot"></span>教程内容持续更新，欢迎投稿你的使用技巧</p>
+          <p><span class="dot"></span>签到、提问、回答均可获得成长值</p>
+        </div>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<footer class="cm-footer">
+  <div><a href="/">乐哲软件</a> · <a href="/community.html">社区</a> · <a href="/all.html">软件库</a></div>
+  <p>© 2026 乐哲软件 · 让好软件被更好地使用</p>
+</footer>
+
+<!-- 提问弹窗 -->
+<div class="cm-modal" id="cmAskModal">
+  <div class="cm-modal-box">
+    <div class="cm-modal-head"><h3>✍️ 提出你的问题</h3><button class="cm-close" id="cmAskClose">×</button></div>
+    <div class="cm-field"><label>问题标题 *</label><input type="text" id="cmAskTitle" placeholder="一句话说清问题，如：PS 2026 启动提示授权失败"></div>
+    <div class="cm-field"><label>分类 *</label>
+      <select id="cmAskCat"><option value="">请选择分类</option><option>设计</option><option>开发</option><option>办公</option><option>媒体</option><option>实用</option></select>
+    </div>
+    <div class="cm-field"><label>详细描述 *</label>
+      <div class="cm-editor">
+        <div class="cm-editor-tools">
+          <button type="button" data-cmd="bold" title="粗体"><b>B</b></button>
+          <button type="button" data-cmd="italic" title="斜体"><i>I</i></button>
+          <button type="button" data-cmd="underline" title="下划线"><u>U</u></button>
+          <button type="button" data-cmd="insertUnorderedList" title="列表">☰</button>
+          <button type="button" data-cmd="createLink" title="链接">🔗</button>
+        </div>
+        <div class="cm-editor-content" id="cmAskBody" contenteditable="true" data-ph="说明系统环境、问题表现、已尝试的方法，越详细越容易得到解答…"></div>
+      </div>
+    </div>
+    <div class="cm-modal-foot"><button class="btn" id="cmAskCancel">取消</button><button class="btn btn-primary" id="cmAskSubmit">发布问题</button></div>
+  </div>
+</div>
+
+<!-- 回答弹窗 -->
+<div class="cm-modal" id="cmAnswerModal">
+  <div class="cm-modal-box">
+    <div class="cm-modal-head"><h3>💬 写下你的回答</h3><button class="cm-close" id="cmAnswerClose">×</button></div>
+    <div class="cm-field">
+      <div class="cm-editor">
+        <div class="cm-editor-tools">
+          <button type="button" data-cmd="bold" title="粗体"><b>B</b></button>
+          <button type="button" data-cmd="italic" title="斜体"><i>I</i></button>
+          <button type="button" data-cmd="insertUnorderedList" title="列表">☰</button>
+          <button type="button" data-cmd="createLink" title="链接">🔗</button>
+        </div>
+        <div class="cm-editor-content" id="cmAnswerBody" contenteditable="true" data-ph="分享你的解决方法或经验…"></div>
+      </div>
+    </div>
+    <div class="cm-modal-foot"><button class="btn" id="cmAnswerCancel">取消</button><button class="btn btn-primary" id="cmAnswerSubmit">发布回答</button></div>
+  </div>
+</div>
+
+<!-- 登录弹窗 -->
+<div class="cm-modal" id="cmLoginModal">
+  <div class="cm-modal-box" style="max-width:420px">
+    <div class="cm-modal-head"><h3>🔐 登录乐哲社区</h3><button class="cm-close" id="cmLoginClose">×</button></div>
+    <div class="cm-field"><label>邮箱</label><input type="email" id="cmAuthEmail" placeholder="you@example.com"></div>
+    <div class="cm-field"><label>密码</label><input type="password" id="cmAuthPw" placeholder="至少 6 位"></div>
+    <div class="cm-field"><label>方式</label><select id="cmAuthMode"><option value="login">登录</option><option value="register">注册新账号</option></select></div>
+    <p id="cmAuthMsg" style="color:var(--danger);font-size:.82rem;min-height:20px;margin-bottom:8px"></p>
+    <div class="cm-modal-foot"><button class="btn btn-primary" id="cmAuthSubmit">确定</button></div>
+  </div>
+</div>
+
+<div class="cm-toast" id="cmToast"></div>
+</body></html>
