@@ -374,10 +374,29 @@ body.cm-lock{overflow:hidden}
   display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 13px;margin-right:10px;
   border:1px solid var(--hair);border-radius:9px;background:transparent;
   color:color-mix(in srgb,var(--text) 66%,transparent);
-  font-size:.82rem;font-weight:500;line-height:1;user-select:none;transition:.18s;
+  font-size:.82rem;font-weight:500;line-height:1;font-family:inherit;user-select:none;
+  cursor:pointer;-webkit-appearance:none;appearance:none;
+  transition:border-color .18s,color .18s,background .18s,transform .12s;
 }
 .cm-vote i{font-size:.9rem;color:var(--muted);transition:.18s}
 .cm-vote b{margin-left:1px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--text);transition:.18s}
+.cm-vote .cm-vote-ico{color:color-mix(in srgb,var(--text) 46%,transparent);transition:transform .2s,color .18s}
+@media (hover:hover){
+  .cm-vote:hover{border-color:color-mix(in srgb,var(--text) 22%,transparent);background:color-mix(in srgb,var(--text) 3.5%,transparent);color:var(--text)}
+  .cm-vote:hover .cm-vote-ico{color:var(--text);transform:translateY(-1px)}
+}
+.cm-vote:active{transform:scale(.97)}
+.cm-vote:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.cm-vote.voted{
+  border-color:color-mix(in srgb,var(--primary) 55%,transparent);
+  background:color-mix(in srgb,var(--primary) 8%,transparent);
+  color:var(--primary);
+}
+.cm-vote.voted .cm-vote-ico{color:var(--primary)}
+.cm-vote.voted b{color:var(--primary)}
+.cm-vote.pop .cm-vote-ico{animation:cmVotePop .34s cubic-bezier(.2,.9,.3,1.4)}
+@keyframes cmVotePop{0%{transform:translateY(0) scale(1)}45%{transform:translateY(-4px) scale(1.22)}100%{transform:translateY(0) scale(1)}}
+.cm-vote[disabled]{opacity:.6;cursor:default}
 .cm-act{
   display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 11px;
   border:0;border-radius:8px;background:none;
@@ -433,9 +452,14 @@ body.cm-lock{overflow:hidden}
 .cm-reply-time{color:inherit;font-variant-numeric:tabular-nums}
 .cm-reply-ops button{background:none;border:0;color:inherit;font-size:.75rem;font-weight:400;padding:0;cursor:pointer;transition:.15s}
 .cm-reply-ops button:hover{color:var(--text)}
-.cm-reply-like{display:inline-flex;align-items:center;gap:5px;color:inherit;cursor:pointer;transition:.15s}
-.cm-reply-like i{font-size:.74rem}
-.cm-reply-like:hover{color:var(--primary)}
+.cm-reply-ops .cm-reply-like{display:inline-flex;align-items:center;gap:5px;color:inherit;cursor:pointer;transition:.15s;background:none;border:0;padding:5px 4px;margin:-5px -4px;border-radius:6px;font:inherit;font-size:.75rem}
+.cm-reply-like i,.cm-reply-like svg{font-size:.74rem;width:13px;height:13px}
+.cm-reply-ops .cm-reply-like:hover{color:var(--primary)}
+.cm-reply-like.voted{color:var(--primary)}
+.cm-reply-like.voted svg{fill:currentColor;fill-opacity:.14}
+.cm-reply-like:active svg{transform:scale(.9)}
+.cm-reply-like svg{transition:transform .18s}
+.cm-reply-like:focus-visible{outline:2px solid var(--primary);outline-offset:1px}
 .cm-reply-sub{margin:0 0 0 47px;padding:13px 0 0;background:none;border-radius:0}
 .cm-reply-sub .cm-reply-ava{width:26px;height:26px;flex-basis:26px}
 .cm-reply-sub .cm-reply-ava i{font-size:12px}

@@ -8,13 +8,13 @@
 <link rel="canonical" href="https://www.lezhesoft.cn/community.html">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230077ff'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-size='40' font-family='Arial,sans-serif' font-weight='700' fill='white'%3E%E4%B9%90%3C/text%3E%3C/svg%3E">
 <script>if(location.protocol==="http:"&&/(^|\.)lezhesoft\.cn$/.test(location.hostname))location.replace("https://"+location.host+location.pathname+location.search+location.hash);</script>
-<link rel="stylesheet" href="/assets/community.css?v=20261214m">
+<link rel="stylesheet" href="/assets/community.css?v=20261214n">
 <script>
 /* Font Awesome 多 CDN 备份加载（与首页一致） */
 (function(){var urls=['https://cdn.bootcdn.net/ajax/libs/font-awesome/6.5.0/css/all.min.css','https://registry.npmmirror.com/@fortawesome/fontawesome-free/6.5.0/files/css/all.min.css','https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.0/css/all.min.css','https://unpkg.com/@fortawesome/fontawesome-free@6.5.0/css/all.min.css'];var i=0;function load(){if(i>=urls.length)return;var l=document.createElement('link');l.rel='stylesheet';l.href=urls[i++];l.onload=function(){};l.onerror=load;document.head.appendChild(l);}load();})();
 </script>
 <script src="/supabase.umd.js" defer></script>
-<script src="/assets/community.js?v=20261214m" defer></script>
+<script src="/assets/community.js?v=20261214n" defer></script>
 </head>
 <body>
 
@@ -171,7 +171,10 @@
       <div class="cm-discuss-scroll">
         <div class="cm-discuss-body" id="cmDiscussBody"></div>
         <div class="cm-discuss-actions">
-          <span class="cm-vote"><i class="fas fa-caret-up"></i> 赞同 <b id="cmActLike">0</b></span>
+          <button type="button" class="cm-vote" id="cmVotePost" aria-pressed="false" aria-label="赞同这条讨论" title="赞同">
+            <svg class="cm-vote-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 14.5l7-8.5 7 8.5"/></svg>
+            <span id="cmActLikeText">赞同</span> <b id="cmActLike">0</b>
+          </button>
           <button type="button" class="cm-act" id="cmActComment"><i class="fas fa-comment-dots"></i> <b id="cmActCmt">0</b> 条评论</button>
           <button type="button" class="cm-act" id="cmActShare"><i class="fas fa-share"></i> 分享</button>
           <button type="button" class="cm-act" id="cmActFav"><i class="far fa-star"></i> 收藏</button>

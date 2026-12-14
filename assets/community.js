@@ -183,6 +183,111 @@ function markVoted(k){
   if(a.indexOf(k)<0)a.push(k);
   try{localStorage.setItem('cm_voted',JSON.stringify(a.slice(-400)));}catch(e){}
 }
+function unmarkVoted(k){
+  var a=votedList().filter(function(x){return x!==k;});
+  try{localStorage.setItem('cm_voted',JSON.stringify(a));}catch(e){}
+}
+
+/* ---------- 赞同：讨论 / 回复共用一套（本地立即反馈，服务端校正） ---------- */
+var likeCache={};
+function likeKey(id){return 'd:'+String(id);}
+function isLiked(id){var k=likeKey(id);return !!likeCache[k]||isVoted(k);}
+function setLiked(id,on){
+  var k=likeKey(id);
+  if(on){likeCache[k]=1;markVoted(k);}else{delete likeCache[k];unmarkVoted(k);}
+}
+function likesOf(id){
+  var n=0;
+  (DS.discussions||[]).concat(DS.replies||[]).forEach(function(d){
+    if(String(d.id)===String(id))n=parseInt(d.likes,10)||0;
+  });
+  return n;
+}
+function setLikes(id,v){
+  var n=Math.max(0,parseInt(v,10)||0);
+  (DS.discussions||[]).concat(DS.replies||[]).forEach(function(d){
+    if(String(d.id)===String(id))d.likes=n;
+  });
+  return n;
+}
+/* 服务端没打通时，本机记住这次的加减量，刷新后数字不失真 */
+function deltaMap(){
+  try{var o=JSON.parse(localStorage.getItem('cm_likedelta')||'{}');return o&&typeof o==='object'?o:{};}catch(e){return {};}
+}
+function deltaOf(id){return parseInt(deltaMap()[likeKey(id)],10)||0;}
+function bumpDelta(id,d){
+  var m=deltaMap(),k=likeKey(id),v=(parseInt(m[k],10)||0)+d;
+  if(v)m[k]=v;else delete m[k];
+  try{localStorage.setItem('cm_likedelta',JSON.stringify(m));}catch(e){}
+}
+function clearDelta(id){
+  var m=deltaMap(),k=likeKey(id);
+  if(m[k]===undefined)return;
+  delete m[k];
+  try{localStorage.setItem('cm_likedelta',JSON.stringify(m));}catch(e){}
+}
+function displayCount(id){return Math.max(0,likesOf(id)+deltaOf(id));}
+function isMissingRpc(err){
+  if(!err)return false;
+  var m=String(err.message||'')+' '+String(err.code||'')+' '+String(err.details||'');
+  return err.code==='PGRST202'||err.code==='404'||/could not find the function|does not exist|schema cache/i.test(m);
+}
+function paintPostVote(){
+  var b=$('#cmVotePost'),n=$('#cmActLike'),t=$('#cmActLikeText');
+  if(!b||curDiscussId==null)return;
+  var on=isLiked(curDiscussId);
+  if(n)n.textContent=displayCount(curDiscussId);
+  if(t)t.textContent=on?'已赞同':'赞同';
+  b.classList.toggle('voted',on);
+  b.setAttribute('aria-pressed',on?'true':'false');
+  b.title=on?'取消赞同':'赞同';
+}
+function paintReplyLike(btn,id){
+  if(!btn)return;
+  var on=isLiked(id),s=btn.querySelector('span'),c=displayCount(id);
+  if(s)s.textContent=c>0?c:'';
+  btn.classList.toggle('voted',on);
+  btn.setAttribute('aria-pressed',on?'true':'false');
+  btn.title=on?'取消赞同':'赞同';
+}
+function syncMyLikes(){
+  if(!sb||!me)return Promise.resolve();
+  return sb.from('discussion_likes').select('discussion_id').eq('user_id',me.id).then(function(r){
+    if(r&&r.error)return;
+    (r.data||[]).forEach(function(row){
+      if(row&&row.discussion_id!=null){likeCache[likeKey(row.discussion_id)]=1;markVoted(likeKey(row.discussion_id));}
+    });
+  }).catch(function(){});
+}
+function toggleLike(id,btn){
+  if(id==null)return;
+  if(!me){toast('登录后才能赞同','warning');openLogin();return;}
+  if(!sb){toast('服务还没加载好，请稍后再试','warning');return;}
+  if(btn&&btn.dataset.busy==='1')return;
+  var on=!isLiked(id),isReply=!!(btn&&btn.classList.contains('cm-reply-like'));
+  var paint=function(){if(isReply)paintReplyLike(btn,id);else paintPostVote();};
+  setLiked(id,on);bumpDelta(id,on?1:-1);paint();
+  if(btn){
+    btn.classList.add('pop');btn.dataset.busy='1';
+    setTimeout(function(){btn.classList.remove('pop');btn.dataset.busy='';},380);
+  }
+  sb.rpc('toggle_discussion_like',{p_id:Number(id)}).then(function(r){
+    if(r&&r.error){
+      if(isMissingRpc(r.error))return;      /* 同步功能未开启：保留本机记录 */
+      setLiked(id,!on);bumpDelta(id,on?-1:1);paint();
+      toast('赞同没成功，请稍后再试','warning');
+      return;
+    }
+    var n=(r&&typeof r.data==='number')?r.data:null;
+    clearDelta(id);
+    setLikes(id,n==null?likesOf(id)+(on?1:-1):n);
+    paint();
+    if(on)toast('已赞同');
+  }).catch(function(){
+    setLiked(id,!on);bumpDelta(id,on?-1:1);paint();
+    toast('网络异常，赞同失败','warning');
+  });
+}
 
 /* ---------- Supabase ---------- */
 function initSb(){
@@ -201,9 +306,19 @@ function onReady(){
   sb.auth.getSession().then(function(r){
     me=(r.data&&r.data.session&&r.data.session.user)||null;
     renderUser();
-    loadAll();
+    syncMyLikes().then(function(){loadAll();},function(){loadAll();});
   });
-  sb.auth.onAuthStateChange(function(_e,sess){me=(sess&&sess.user)||null;renderUser();renderCheckin();});
+  sb.auth.onAuthStateChange(function(_e,sess){
+    var had=!!me;
+    me=(sess&&sess.user)||null;renderUser();renderCheckin();
+    if(me&&!had){
+      syncMyLikes().then(function(){
+        if(curDiscussId==null)return;
+        var p=(DS.discussions||[]).filter(function(d){return String(d.id)===String(curDiscussId);})[0];
+        if(p){fillDiscuss(p);renderReplies(String(curDiscussId));}
+      });
+    }
+  });
 }
 function renderUser(){
   var box=$('#cmUser');
@@ -683,7 +798,10 @@ function replyItem(r,depth,parent){
       '<div class="cm-reply-ops">'+
         '<span class="cm-reply-time">'+fmtTime(r.created_at)+'</span>'+
         '<button type="button" data-rreply="'+escAttr(r.id)+'">回复</button>'+
-        '<span class="cm-reply-like"><i class="far fa-thumbs-up"></i>'+(r.likes>0?(' '+r.likes):'')+'</span>'+
+        '<button type="button" class="cm-reply-like'+(isLiked(r.id)?' voted':'')+'" data-rlike="'+escAttr(r.id)+'" aria-pressed="'+(isLiked(r.id)?'true':'false')+'" title="赞同">'+
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10.5v9"/><path d="M7 19.5h9.1a2.2 2.2 0 0 0 2.15-1.75l1.3-6.1A2.2 2.2 0 0 0 17.4 8.9H13V6.2a2.2 2.2 0 0 0-2.2-2.2l-3.8 6.5"/></svg>'+
+          '<span>'+((displayCount(r.id)>0)?displayCount(r.id):'')+'</span>'+
+        '</button>'+
       '</div>'+
     '</div></div>';
 }
@@ -735,6 +853,12 @@ function renderReplies(postId){
       var ed=$('#cmReplyInput');if(ed)ed.focus();
     });
   });
+  $$('[data-rlike]',box).forEach(function(btn){
+    btn.addEventListener('click',function(e){
+      e.preventDefault();e.stopPropagation();
+      toggleLike(btn.getAttribute('data-rlike'),btn);
+    });
+  });
 }
 function updateReplyTarget(){
   var bar=$('#cmReplyTarget'),nm=$('#cmReplyTargetName');
@@ -775,7 +899,8 @@ function fillDiscuss(x){
   if(meta)meta.innerHTML=
     '<span class="cm-d-author"><span class="cm-d-ava">'+avInner(x.user_id)+'</span><b>'+esc(name)+'</b></span>'+
     '<span class="cm-d-time">'+fmtTime(x.created_at)+'</span>';
-  var lk=$('#cmActLike');if(lk)lk.textContent=x.likes||0;
+  var lk=$('#cmActLike');
+  if(lk)paintPostVote();
   var cm=$('#cmActCmt');if(cm)cm.textContent=n;
   var cnt=$('#cmReplyCount');if(cnt)cnt.textContent=n;
 }
@@ -1333,6 +1458,8 @@ function bindModals(){
   if($('#cmDiscussOk'))$('#cmDiscussOk').onclick=closeDiscuss;
   var cl=$('#cmActShare');
   if(cl)cl.onclick=shareDiscuss;
+  var vb=$('#cmVotePost');
+  if(vb)vb.onclick=function(e){e.preventDefault();if(curDiscussId!=null)toggleLike(curDiscussId,vb);};
   var fb=$('#cmActFav');
   if(fb)fb.onclick=toggleFav;
   var ac=$('#cmActComment');
