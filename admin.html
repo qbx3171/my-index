@@ -295,6 +295,10 @@ body.nav-open .sidebar-backdrop{opacity:1;pointer-events:auto}
 .ann-edit-body .ann-field input:focus,.ann-edit-body .ann-field textarea:focus{border-color:var(--cy);box-shadow:0 0 0 4px rgba(10,132,255,.13)}
 .ann-edit-body .ann-field textarea{min-height:170px;resize:vertical;white-space:pre-wrap}
 .ann-edit-body .ann-hint{margin-top:7px;font-size:.72rem;color:var(--dim);line-height:1.5}
+.comm-table .ops-col{width:150px;min-width:150px}
+.comm-table td[data-label="操作"]{white-space:nowrap}
+.comm-table td[data-label="操作"] .actions{flex-wrap:nowrap}
+.ann-view-body{white-space:pre-wrap;word-break:break-word;font-size:.87rem;line-height:1.85;color:var(--tx);background:var(--inp);border:1px solid var(--glassBd);border-radius:12px;padding:14px 16px;max-height:52vh;overflow-y:auto}
 .ann-td-title{min-width:170px;max-width:240px;white-space:normal;word-break:break-word}
 .ann-td-title strong{color:var(--tx);font-weight:700;line-height:1.5}
 .ann-td-content{max-width:480px;white-space:pre-wrap;word-break:break-word;color:var(--tx2);font-size:.76rem;line-height:1.65}
@@ -1231,6 +1235,23 @@ function escapeHTML(s){if(s===null||s===undefined)return '';var d=document.creat
 function cleanAnnTitle(t){return String(t||'').replace(/^#+\s*/,'').trim();}
 function plainText(s){return String(s||'').replace(/\*\*([^*\n]+)\*\*/g,'$1');}
 function truncate(str,n){str=String(str||'');var arr=Array.from(str);if(arr.length<=n)return str;return arr.slice(0,n).join('')+'…';}
+function htmlToText(s){var d=document.createElement('div');d.innerHTML=String(s||'');return (d.textContent||d.innerText||'').replace(/[ \t\u00a0]+/g,' ').replace(/\n{3,}/g,'\n\n').trim();}
+/* 讨论帖：标题优先取 h1-h3，其次取首句，正文取剩余纯文本 */
+function discMeta(row){
+  var raw=String((row&&row.content)||'');
+  var d=document.createElement('div');d.innerHTML=raw;
+  var h=d.querySelector('h1,h2,h3'),title='';
+  if(h){title=h.textContent.trim();h.parentNode&&h.parentNode.removeChild(h);}
+  var text=(d.textContent||'').replace(/[ \t\u00a0]+/g,' ').replace(/\n{3,}/g,'\n\n').trim();
+  if(!title){
+    var first=(text.split(/\n/)[0]||'').trim();
+    title=first.length>44?first.slice(0,44)+'…':(first||'（无标题）');
+  }
+  var body=text;
+  var bare=title.replace(/…$/,'');
+  if(bare&&body.indexOf(bare)===0)body=body.slice(bare.length).trim();
+  return {title:title,text:body,full:text,html:raw};
+}
 function escapeAttr(s){if(s===null||s===undefined)return '';return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/'/g,'&#39;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 function uiDialog(o){
 o=o||{};
@@ -1437,26 +1458,60 @@ _deepFfd:function(v){
  if(v&&typeof v==='object'){for(var k in v){var n2=this._deepFfd(v[k]);if(n2>0)return n2;}}
  return 0;
 },
-/* mk 返回一次 supabase 查询；copies 是总份数上限（含首次）。返回值形状与 supabase 一致 {data,error}。 */
+/* 连续替换符折成一个"洞"，各副本逻辑长度就一致了，可按位置互相补字 */
+_tokenize:function(s){var out=[],i=0,n=s.length;while(i<n){if(s.charAt(i)==='\uFFFD'){var j=i;while(j<n&&s.charAt(j)==='\uFFFD')j++;out.push(null);i=j;}else{out.push(s.charAt(i));i++;}}return out;},
+_joinTokens:function(t){var r='';for(var i=0;i<t.length;i++)r+=(t[i]===null?'\uFFFD':t[i]);return r;},
+_firstHole:function(t){for(var i=0;i<t.length;i++)if(t[i]===null)return i;return -1;},
+_alignedTokens:function(bt,ct,hi){var w=6,a='',b='';for(var i=Math.max(0,hi-w);i<hi;i++){if(bt[i]!==null)a+=bt[i];if(ct[i]!==null)b+=ct[i];}return a===b;},
+_repairString:function(vals){
+ var best='',bestN=1e9,i;
+ for(i=0;i<vals.length;i++){var n=this._ffdN(vals[i]);if(n===0)return vals[i];if(n<bestN){bestN=n;best=vals[i];}}
+ if(!best)return '';
+ for(var guard=0;guard<24;guard++){
+  if(best.indexOf('\uFFFD')<0)break;
+  var bt=this._tokenize(best),hi=this._firstHole(bt);
+  if(hi<0)break;
+  var filled=false;
+  for(var j=0;j<vals.length;j++){
+   var ct=this._tokenize(vals[j]);
+   if(hi>=ct.length||ct[hi]===null||!this._alignedTokens(bt,ct,hi))continue;
+   bt[hi]=ct[hi];best=this._joinTokens(bt);filled=true;break;
+  }
+  if(!filled)break;
+ }
+ return best;
+},
+/* mk 返回一次 supabase 查询；copies 是每轮份数。返回值形状与 supabase 一致 {data,error}。 */
 async _heal(mk,copies){
  copies=copies||4;
- var first=await this._t(mk());
- if(!first||first.error||!this._deepFfd(first))return first;
- var self=this,ps=[];
- for(var i=1;i<copies;i++)ps.push(this._t(mk()).catch(function(){return null;}));
- var rest=await Promise.all(ps);
- var rows=[first.data];rest.forEach(function(r){if(r&&Array.isArray(r.data))rows.push(r.data);});
- if(rows.length<2||!rows.every(Array.isArray))return first;
- var map=new Map();
- rows.forEach(function(arr){arr.forEach(function(row){
+ var best=await this._t(mk());
+ if(!best||best.error||!this._deepFfd(best))return best;
+ for(var round=0;round<3;round++){
+  var self=this,ps=[];
+  for(var i=0;i<copies;i++)ps.push(this._t(mk()).catch(function(){return null;}));
+  var rest=await Promise.all(ps);
+  var rows=[best.data];rest.forEach(function(r){if(r&&Array.isArray(r.data))rows.push(r.data);});
+  if(rows.length<2)return best;
+  var map=new Map(),fields={};
+  rows.forEach(function(arr){arr.forEach(function(row){
    var key=row&&row.id!==undefined?String(row.id):JSON.stringify(row);
-   if(!map.has(key)){map.set(key,Object.assign({},row));return;}
+   if(!map.has(key)){map.set(key,Object.assign({},row));fields[key]={};}
    var cur=map.get(key);
    for(var k in row){
-     if(typeof row[k]==='string'&&typeof cur[k]==='string'&&self._ffdN(row[k])<self._ffdN(cur[k]))cur[k]=row[k];
+    if(typeof row[k]==='string'){
+     if(!fields[key][k])fields[key][k]=[];
+     fields[key][k].push(row[k]);
+    }else if(!(k in cur)){cur[k]=row[k];}
    }
- });});
- return {data:Array.from(map.values()),error:null};
+  });});
+  map.forEach(function(row,key){
+   var f=fields[key]||{};
+   for(var k in f)row[k]=self._repairString(f[k]);
+  });
+  best={data:Array.from(map.values()),error:null};
+  if(!this._deepFfd(best))break;
+ }
+ return best;
 },
 /* ── 静态干净数据兜底 ──────────────────────────────────────────────────────────
    实测（2026-11-06）：部分教程「每次传输都坏、只是坏的位置不同」，多取几份合并治不了
@@ -1536,11 +1591,11 @@ async delTut(id){if(!supabaseClient)throw new Error('客户端未初始化');var
 async q(f){if(!supabaseClient)return [];f=f||false;var n=Date.now();if(!f&&this._qu&&n-this._quT<this._ttl)return this._qu;try{var r=await this._t(supabaseClient.from('questions').select('*').order('created_at',{ascending:false}));if(r.error)return this._qu||[];this._qu=r.data||[];this._quT=n;return this._qu;}catch(e){return this._qu||[];}},
 async delQ(id){if(!supabaseClient)throw new Error('客户端未初始化');var r1=await this._t(supabaseClient.from('answers').delete().eq('question_id',id));if(r1.error)throw r1.error;var r2=await this._t(supabaseClient.from('questions').delete().eq('id',id).select('id'));if(r2.error)throw r2.error;if(!r2.data||r2.data.length===0)throw new Error('删除失败或权限不足');this._qu=null;this._an=null;},
 /* ── 社区：公告(announcements) 与 讨论(software_discussions) ── */
-async announcement(f){if(!supabaseClient)return [];f=f||false;var n=Date.now();if(!f&&this._ann&&n-this._annT<this._ttl)return this._ann;try{var r=await this._t(supabaseClient.from('announcements').select('id,title,content,created_at').order('created_at',{ascending:false}));if(r.error){this._annErr=r.error;return this._ann||[];}this._annErr=null;this._ann=r.data||[];this._annT=n;return this._ann;}catch(e){return this._ann||[];}},
+async announcement(f){if(!supabaseClient)return [];f=f||false;var n=Date.now();if(!f&&this._ann&&n-this._annT<this._ttl)return this._ann;try{var _af=0;var r=await this._heal(function(){var cols=(_af++%2)?'id,title,content,created_at':'created_at,content,title,id';return supabaseClient.from('announcements').select(cols).order('created_at',{ascending:false});},4);if(r.error){this._annErr=r.error;return this._ann||[];}this._annErr=null;this._ann=r.data||[];this._annT=n;return this._ann;}catch(e){return this._ann||[];}},
 async addAnnouncement(o){if(!supabaseClient)throw new Error('客户端未初始化');var r=await this._t(supabaseClient.from('announcements').insert(o).select());if(r.error)throw r.error;this._ann=null;bumpDataRev();return r.data?r.data[0]:null;},
 async updAnnouncement(id,u){if(!supabaseClient)throw new Error('客户端未初始化');var r=await this._t(supabaseClient.from('announcements').update(u).eq('id',id).select());if(r.error)throw r.error;this._ann=null;bumpDataRev();return r.data?r.data[0]:null;},
 async delAnnouncement(id){if(!supabaseClient)throw new Error('客户端未初始化');var r=await this._t(supabaseClient.from('announcements').delete().eq('id',id).select('id'));if(r.error)throw r.error;if(!r.data||r.data.length===0)throw new Error('删除失败或权限不足');this._ann=null;bumpDataRev();},
-async discussion(f){if(!supabaseClient)return [];f=f||false;var n=Date.now();if(!f&&this._disc&&n-this._discT<this._ttl)return this._disc;try{var r=await this._t(supabaseClient.from('software_discussions').select('*').order('created_at',{ascending:false}));if(r.error)return this._disc||[];this._disc=r.data||[];this._discT=n;return this._disc;}catch(e){return this._disc||[];}},
+async discussion(f){if(!supabaseClient)return [];f=f||false;var n=Date.now();if(!f&&this._disc&&n-this._discT<this._ttl)return this._disc;try{var _df=0;var r=await this._heal(function(){var cols=(_df++%2)?'id,user_id,software_id,parent_id,content,likes,created_at':'created_at,content,id,likes,user_id,software_id,parent_id';return supabaseClient.from('software_discussions').select(cols).order('created_at',{ascending:false});},4);if(r.error)return this._disc||[];this._disc=r.data||[];this._discT=n;return this._disc;}catch(e){return this._disc||[];}},
 async delDiscussion(id){if(!supabaseClient)throw new Error('客户端未初始化');var r=await this._t(supabaseClient.from('software_discussions').delete().eq('id',id).select('id'));if(r.error)throw r.error;if(!r.data||r.data.length===0)throw new Error('删除失败或权限不足');this._disc=null;bumpDataRev();},
 async an(f){if(!supabaseClient)return [];f=f||false;var n=Date.now();if(!f&&this._an&&n-this._anT<this._ttl)return this._an;try{var r=await this._t(supabaseClient.from('answers').select('*').order('created_at',{ascending:true}));if(r.error)return this._an||[];this._an=r.data||[];this._anT=n;return this._an;}catch(e){return this._an||[];}},
 async addAn(a){if(!supabaseClient)return null;try{var r=await this._t(supabaseClient.from('answers').insert(a).select());if(r.error)return null;this._an=null;return r.data?r.data[0]:null;}catch(e){return null;}},
@@ -3510,19 +3565,35 @@ renderCommunityNotices:function(pane){
 var self=this;
 pane.innerHTML='<div class="loading-spinner"><span class="spinner"></span> 加载中...</div>';
 DB.announcement(true).then(function(list){
-  var h='<div class="toolbar"><button class="btn btn-sm btn-primary" id="cmAnnAdd">+ 发布公告</button><button class="btn btn-sm btn-outline" id="cmAnnRefresh">⟳ 刷新</button><span class="selected-info">共 '+list.length+' 条</span></div>';
-  h+='<div class="table-wrap"><table><thead><tr><th>标题</th><th>内容</th><th>发布时间</th><th style="width:150px;">操作</th></tr></thead><tbody>';
+  var today=new Date();today.setHours(0,0,0,0);
+  var todayN=list.filter(function(a){return a.created_at&&new Date(a.created_at)>=today;}).length;
+  var h='<div class="toolbar"><button class="btn btn-sm btn-primary" id="cmAnnAdd">+ 发布公告</button><button class="btn btn-sm btn-outline" id="cmAnnRefresh">⟳ 刷新</button>'
+    +'<div class="search-box"><span class="icon">🔍</span><input type="text" id="cmAnnKw" placeholder="搜索公告标题或内容…" value="'+escapeAttr(self._annKw||'')+'"></div>'
+    +'<span class="selected-info" id="cmAnnCount">共 '+list.length+' 条'+(todayN?' · 今日新增 '+todayN+' 条':'')+'</span></div>';
+  h+='<div class="table-wrap"><table class="comm-table"><thead><tr><th>标题</th><th>内容</th><th>发布时间</th><th class="ops-col">操作</th></tr></thead><tbody>';
   if(!list.length)h+='<tr class="empty-row"><td colspan="4">暂无公告（社区页将显示默认公告）</td></tr>';
   list.forEach(function(a){
-    h+='<tr><td data-label="标题" class="ann-td-title"><strong>'+escapeHTML(cleanAnnTitle(a.title||''))+'</strong></td>'
-      +'<td data-label="内容" class="ann-td-content">'+escapeHTML(truncate(plainText(a.content||''),120))+'</td>'
+    var t=cleanAnnTitle(a.title||''),ct=plainText(htmlToText(a.content||''));
+    h+='<tr data-search="'+escapeAttr((t+' '+ct).toLowerCase())+'"><td data-label="标题" class="ann-td-title"><strong>'+escapeHTML(t)+'</strong></td>'
+      +'<td data-label="内容" class="ann-td-content">'+escapeHTML(truncate(ct.replace(/\s+/g,' '),120))+'</td>'
       +'<td data-label="时间" style="font-size:.7rem;">'+(a.created_at?formatDate(a.created_at):'-')+'</td>'
-      +'<td data-label="操作"><div class="actions"><button class="cm-ann-edit" data-id="'+escapeAttr(a.id)+'">编辑</button><button class="del-btn cm-ann-del" data-id="'+escapeAttr(a.id)+'">删除</button></div></td></tr>';
+      +'<td data-label="操作"><div class="actions"><button class="cm-ann-edit edit-btn" data-id="'+escapeAttr(a.id)+'">编辑</button><button class="del-btn cm-ann-del" data-id="'+escapeAttr(a.id)+'">删除</button></div></td></tr>';
   });
   h+='</tbody></table></div>';
   pane.innerHTML=h;
   pane.querySelector('#cmAnnAdd').addEventListener('click',function(){self.openAnnEditor(null,pane);});
-  pane.querySelector('#cmAnnRefresh').addEventListener('click',function(){self.renderCommunityNotices(pane);toast('已刷新');});
+  pane.querySelector('#cmAnnRefresh').addEventListener('click',function(){self._annKw='';self.renderCommunityNotices(pane);toast('已刷新');});
+  var kwEl=pane.querySelector('#cmAnnKw');
+  if(kwEl)kwEl.addEventListener('input',function(){
+    var k=this.value.trim().toLowerCase();self._annKw=this.value;
+    var tb=pane.querySelector('tbody'),vis=0;
+    Array.prototype.slice.call(tb.querySelectorAll('tr[data-search]')).forEach(function(tr){
+      var hit=!k||tr.getAttribute('data-search').indexOf(k)>=0;
+      tr.style.display=hit?'':'none';if(hit)vis++;
+    });
+    var c=pane.querySelector('#cmAnnCount');
+    if(c)c.textContent=k?('筛选出 '+vis+' 条 / 共 '+list.length+' 条'):('共 '+list.length+' 条'+(todayN?' · 今日新增 '+todayN+' 条':''));
+  });
   pane.querySelectorAll('.cm-ann-edit').forEach(function(b){b.addEventListener('click',function(){var a=list.find(function(x){return x.id===this.dataset.id;}.bind(b));self.openAnnEditor(a,pane);});});
   pane.querySelectorAll('.cm-ann-del').forEach(function(b){b.addEventListener('click',async function(){var id=this.dataset.id;if(!(await uiConfirm('确定删除这条公告？',{title:'删除公告',icon:'🗑',danger:true,okText:'删除'})))return;var btn=this;btn.disabled=true;try{await DB.delAnnouncement(id);DB.addLog('删除社区公告','ID: '+shortId(id));toast('已删除');self.renderCommunityNotices(pane);}catch(e){toast('删除失败：'+(e.message||'可能是权限不足，请点「权限修复 SQL」','error'));btn.disabled=false;}});});
 }).catch(function(e){pane.innerHTML='<div class="empty-state"><div class="icon">⚠️</div><h3>加载失败</h3><p>'+escapeHTML(e.message||'网络异常')+'</p></div>';});
@@ -3534,9 +3605,16 @@ var ov=document.createElement('div');ov.className='modal-overlay ui-open';ov.id=
 ov.innerHTML='<div class="modal-box"><div class="modal-header"><h3>'+(isEdit?'✏️ 编辑公告':'📢 发布公告')+'</h3><span class="close-btn ann-x">✕</span></div>'
  +'<div class="modal-body ann-edit-body">'
  +'<div class="ann-field"><label for="annTitle">标题</label><input type="text" id="annTitle" maxlength="80" placeholder="例如：社区规则更新、新功能上线通知" value="'+escapeAttr(a?a.title:'')+'" /></div>'
- +'<div class="ann-field"><label for="annContent">内容</label><textarea id="annContent" rows="8" placeholder="写下公告正文，支持换行…">'+escapeHTML(a?a.content:'')+'</textarea><div class="ann-hint">支持多行文本；发布后社区页「社区公告」与信息流会展示，点击可查看全文。</div></div>'
+ +'<div class="ann-field"><label for="annContent">内容</label><textarea id="annContent" rows="8" placeholder="写下公告正文，支持换行…">'+escapeHTML(a?a.content:'')+'</textarea><div class="ann-hint">支持多行文本；发布后社区页「社区公告」与信息流会展示，点击可查看全文。<span id="annCount"></span></div></div>'
  +'</div><div class="modal-footer"><button class="btn btn-outline ann-x">取消</button><button class="btn btn-primary" id="annSave">保存</button></div></div>';
 document.body.appendChild(ov);
+var cta=ov.querySelector('#annContent'),ctn=ov.querySelector('#annCount');
+function updAnnCount(){if(ctn)ctn.textContent=' · 当前 '+cta.value.length+' 字';}
+if(cta){cta.addEventListener('input',updAnnCount);updAnnCount();}
+ov.addEventListener('keydown',function(e){
+  if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();var s=ov.querySelector('#annSave');if(s&&!s.disabled)s.click();}
+});
+setTimeout(function(){var ti=ov.querySelector('#annTitle');if(ti)ti.focus();},80);
 ov.querySelectorAll('.ann-x').forEach(function(x){x.addEventListener('click',function(){ov.remove();});});
 ov.addEventListener('click',function(e){if(e.target===ov)ov.remove();});
 ov.querySelector('#annSave').addEventListener('click',async function(){
@@ -3555,23 +3633,37 @@ renderCommunityDisc:function(pane){
 var self=this;
 pane.innerHTML='<div class="loading-spinner"><span class="spinner"></span> 加载中...</div>';
 DB.discussion(true).then(function(list){
-  var softNames={};
-  DB._sw=DB._sw||[];
   var h='<div class="toolbar"><button class="btn btn-sm btn-outline" id="cmDiscRefresh">⟳ 刷新</button><span class="selected-info">共 '+list.length+' 条讨论</span></div>';
-  h+='<div class="table-wrap"><table><thead><tr><th>内容</th><th>软件ID</th><th>👍</th><th>时间</th><th style="width:100px;">操作</th></tr></thead><tbody>';
+  h+='<div class="table-wrap"><table class="comm-table"><thead><tr><th style="width:30%;">标题</th><th>内容摘要</th><th style="width:56px;">👍</th><th style="width:150px;">时间</th><th class="ops-col">操作</th></tr></thead><tbody>';
   if(!list.length)h+='<tr class="empty-row"><td colspan="5">暂无讨论</td></tr>';
   list.forEach(function(d){
-    h+='<tr><td data-label="内容" style="max-width:520px;">'+escapeHTML((d.content||'').slice(0,140))+((d.content||'').length>140?'…':'')+'</td>'
-      +'<td data-label="软件ID" style="font-size:.68rem;color:var(--dim);">'+escapeHTML(String(d.software_id||'-').slice(0,12))+'</td>'
+    var m=discMeta(d);
+    h+='<tr><td data-label="标题" class="ann-td-title"><strong>'+escapeHTML(m.title)+'</strong></td>'
+      +'<td data-label="摘要" style="max-width:430px;color:var(--tx2);font-size:.8rem;line-height:1.6;">'+escapeHTML(m.text?truncate(m.text.replace(/\s+/g,' '),100):'（仅标题）')+'</td>'
       +'<td data-label="赞">'+(d.likes||0)+'</td>'
       +'<td data-label="时间" style="font-size:.7rem;">'+(d.created_at?formatDate(d.created_at):'-')+'</td>'
-      +'<td data-label="操作"><button class="del-btn cm-disc-del" data-id="'+escapeAttr(d.id)+'">删除</button></td></tr>';
+      +'<td data-label="操作"><div class="actions"><button class="cm-disc-view view-btn" data-id="'+escapeAttr(d.id)+'">查看</button><button class="del-btn cm-disc-del" data-id="'+escapeAttr(d.id)+'">删除</button></div></td></tr>';
   });
   h+='</tbody></table></div>';
   pane.innerHTML=h;
   pane.querySelector('#cmDiscRefresh').addEventListener('click',function(){self.renderCommunityDisc(pane);toast('已刷新');});
-  pane.querySelectorAll('.cm-disc-del').forEach(function(b){b.addEventListener('click',async function(){var id=this.dataset.id;if(!(await uiConfirm('确定删除这条讨论？',{title:'删除讨论',icon:'🗑',danger:true,okText:'删除'})))return;var btn=this;btn.disabled=true;try{await DB.delDiscussion(id);DB.addLog('删除社区讨论','ID: '+shortId(id));toast('已删除');self.renderCommunityDisc(pane);}catch(e){toast('删除失败：'+(e.message||'权限不足，请点「权限修复 SQL」'),'error');btn.disabled=false;}});});
+  pane.querySelectorAll('.cm-disc-view').forEach(function(b){b.addEventListener('click',function(){var id=this.dataset.id;var d=list.filter(function(x){return String(x.id)===String(id);})[0];if(d)self.openDiscView(d);});});
+  pane.querySelectorAll('.cm-disc-del').forEach(function(b){b.addEventListener('click',async function(){var id=this.dataset.id;if(!(await uiConfirm('确定删除这条讨论？',{title:'删除讨论',icon:'🗑',danger:true,okText:'删除'})))return;var btn=this;btn.disabled=true;try{await DB.delDiscussion(id);DB.addLog('删除社区讨论','ID: '+shortId(String(id)));toast('已删除');self.renderCommunityDisc(pane);}catch(e){toast('删除失败：'+(e.message||'权限不足，请点「权限修复 SQL」'),'error');btn.disabled=false;}});});
 }).catch(function(e){pane.innerHTML='<div class="empty-state"><div class="icon">⚠️</div><h3>加载失败</h3><p>'+escapeHTML(e.message||'网络异常')+'</p></div>';});
+},
+openDiscView:function(d){
+var m=discMeta(d);
+var ov=document.createElement('div');ov.className='modal-overlay ui-open';
+ov.innerHTML='<div class="modal-box" style="max-width:660px;"><div class="modal-header"><h3>💭 讨论详情</h3><span class="close-btn ann-x">✕</span></div>'
+ +'<div class="modal-body">'
+ +'<h4 style="font-size:1.04rem;font-weight:800;line-height:1.5;margin-bottom:8px;">'+escapeHTML(m.title)+'</h4>'
+ +'<div style="font-size:.72rem;color:var(--dim);margin-bottom:14px;">'+(d.created_at?formatDate(d.created_at):'-')+' · 👍 '+(d.likes||0)+(d.user_id?' · 作者 '+escapeHTML(String(d.user_id).slice(0,8)):'')+'</div>'
+ +'<div class="ann-view-body">'+escapeHTML(m.text||'（无正文）')+'</div>'
+ +'</div><div class="modal-footer"><button class="btn btn-outline ann-x">关闭</button></div></div>';
+document.body.appendChild(ov);
+ov.querySelectorAll('.ann-x').forEach(function(x){x.addEventListener('click',function(){ov.remove();});});
+ov.addEventListener('click',function(e){if(e.target===ov)ov.remove();});
+document.addEventListener('keydown',function esc(e){if(e.key==='Escape'){ov.remove();document.removeEventListener('keydown',esc);}});
 },
 renderQA:function(c){
 if(this._tab!=='qa')return;

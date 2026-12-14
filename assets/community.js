@@ -3,7 +3,7 @@
 'use strict';
 var BASE='https://lezhesoft-d0g80z4vb0ac03c39-1300972301.ap-shanghai.app.tcloudbase.com/supabase-proxy';
 var KEY='sb_publishable__KOJGRcvoRGC3QiHNg7_qA_-9yGsnCW';
-var sb=null, me=null, curFeed='all', curCat='', keyword='', cache={}, pageSize=10, shown=10;
+var sb=null, me=null, curFeed='all', curCat='', keyword='', curSort='new', cache={}, pageSize=10, shown=10, pendingPost=null;
 
 function $(s,r){return (r||document).querySelector(s);}
 function $$(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s));}
@@ -35,6 +35,152 @@ function toast(msg,type){var t=$('#cmToast');t.textContent=msg;t.className='cm-t
 /* 代理对 .single() 支持不一致（有时返回数组），统一安全取首行 */
 function pickOne(res){var d=res&&res.data;if(Array.isArray(d))return d[0]||null;return d||null;}
 function rows(res){var d=res&&res.data;return Array.isArray(d)?d:[];}
+
+/* ---------- 传输治愈：代理偶发把多字节汉字截断成 U+FFFD（显示成方块） ----------
+   检测到替换符时才追加并发请求，按 id 逐字段挑「乱码更少」的版本；正常情况零额外开销。 */
+function ffdN(v){
+  if(typeof v!=='string')return 0;
+  var n=0,i=-1;
+  while((i=v.indexOf('\uFFFD',i+1))!==-1)n++;
+  return n;
+}
+function deepFfd(v){
+  if(typeof v==='string')return ffdN(v);
+  if(Array.isArray(v)){for(var i=0;i<v.length;i++){if(deepFfd(v[i])>0)return 1;}return 0;}
+  if(v&&typeof v==='object'){for(var k in v){if(deepFfd(v[k])>0)return 1;}}
+  return 0;
+}
+function ffdCount(v){
+  if(typeof v==='string')return ffdN(v);
+  if(Array.isArray(v)){var n=0;for(var i=0;i<v.length;i++)n+=ffdCount(v[i]);return n;}
+  if(v&&typeof v==='object'){var m=0;for(var k in v)m+=ffdCount(v[k]);return m;}
+  return 0;
+}
+/* 把连续 U+FFFD 折成"一个空洞"：代理把一个汉字换成了 2–3 个替换符，
+   折成单洞后各副本的"逻辑长度"一致，就能按位置互相补字。 */
+function tokenize(s){
+  var out=[],i=0,n=s.length;
+  while(i<n){
+    if(s.charAt(i)==='\uFFFD'){
+      var j=i;
+      while(j<n&&s.charAt(j)==='\uFFFD')j++;
+      out.push(null);i=j;
+    }else{out.push(s.charAt(i));i++;}
+  }
+  return out;
+}
+function joinTokens(t){
+  var r='';
+  for(var i=0;i<t.length;i++)r+=(t[i]===null?'\uFFFD':t[i]);
+  return r;
+}
+function firstHole(t){for(var i=0;i<t.length;i++){if(t[i]===null)return i;}return -1;}
+function alignedTokens(bt,ct,hi){
+  var w=6,a=[],b=[];
+  for(var i=Math.max(0,hi-w);i<hi;i++){if(bt[i]!==null)a.push(bt[i]);if(ct[i]!==null)b.push(ct[i]);}
+  return a.join('')===b.join('');
+}
+/* 多个版本的同一段文字 → 取最干净的一份；都脏就按"洞位"互相补字 */
+function repairString(vals){
+  var best='',bestN=1e9;
+  for(var i=0;i<vals.length;i++){
+    var n=ffdN(vals[i]);
+    if(n===0)return vals[i];
+    if(n<bestN){bestN=n;best=vals[i];}
+  }
+  if(!best)return '';
+  for(var guard=0;guard<24;guard++){
+    if(best.indexOf('\uFFFD')<0)break;
+    var bt=tokenize(best),hi=firstHole(bt);
+    if(hi<0)break;
+    var filled=false;
+    for(var j=0;j<vals.length;j++){
+      var ct=tokenize(vals[j]);
+      if(hi>=ct.length||ct[hi]===null||!alignedTokens(bt,ct,hi))continue;
+      bt[hi]=ct[hi];best=joinTokens(bt);filled=true;break;
+    }
+    if(!filled)break;
+  }
+  return best;
+}
+function mergeRows(sets){
+  var map={},order=[],fields={};
+  sets.forEach(function(arr){
+    arr.forEach(function(row){
+      var key=row&&row.id!==undefined?String(row.id):JSON.stringify(row);
+      if(!(key in map)){map[key]={};fields[key]={};order.push(key);}
+      for(var k in row){
+        if(typeof row[k]==='string'){
+          if(!fields[key][k])fields[key][k]=[];
+          fields[key][k].push(row[k]);
+        }else if(!(k in map[key])){map[key][k]=row[k];}
+      }
+    });
+  });
+  order.forEach(function(key){
+    for(var k in fields[key])map[key][k]=repairString(fields[key][k]);
+  });
+  return order.map(function(k){return map[k];});
+}
+function retryMerge(mk,copies){
+  var ps=[];
+  for(var i=0;i<copies;i++)ps.push(Promise.resolve(mk()).catch(function(){return null;}));
+  return Promise.all(ps).then(function(list){
+    var sets=[];
+    list.forEach(function(r){if(r&&Array.isArray(r.data))sets.push(r.data);});
+    if(!sets.length)return null;
+    return {data:mergeRows(sets),error:null};
+  });
+}
+function healQuery(mk,copies){
+  copies=copies||4;
+  return Promise.resolve(mk()).then(function(first){
+    if(!first||first.error||!deepFfd(first.data))return first;
+    var best=first,round=0;
+    function again(){
+      round++;
+      var ps=[];
+      for(var i=0;i<copies;i++)ps.push(Promise.resolve(mk()).catch(function(){return null;}));
+      return Promise.all(ps).then(function(rest){
+        var sets=[best.data];
+        rest.forEach(function(r){if(r&&Array.isArray(r.data))sets.push(r.data);});
+        best={data:mergeRows(sets),error:null};
+        if(deepFfd(best.data)&&round<2)return again(); // 仍带乱码：再来一轮，最多两轮
+        return best;
+      });
+    }
+    return again();
+  });
+}
+
+/* ---------- 弹窗统一开合：锁滚动 + ESC 关闭 ---------- */
+function openModal(sel){var m=$(sel);if(!m)return;m.classList.add('open');document.body.classList.add('cm-lock');}
+function closeModal(sel){var m=$(sel);if(!m)return;m.classList.remove('open');if(!$$('.cm-modal.open').length)document.body.classList.remove('cm-lock');}
+function closeTopModal(){
+  var open=$$('.cm-modal.open');
+  if(!open.length)return false;
+  open[open.length-1].classList.remove('open');
+  if(!$$('.cm-modal.open').length)document.body.classList.remove('cm-lock');
+  return true;
+}
+
+/* ---------- URL 同步：?feed= / ?post= ---------- */
+function setUrlParam(k,v){
+  try{
+    var u=new URL(location.href);
+    if(v===null||v===undefined||v==='')u.searchParams.delete(k);else u.searchParams.set(k,v);
+    history.replaceState({cm:1},'',u.pathname+u.search+u.hash);
+  }catch(e){}
+}
+
+/* ---------- 点赞去重（本地记录，避免同一人无限刷票） ---------- */
+function votedList(){try{var a=JSON.parse(localStorage.getItem('cm_voted')||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
+function isVoted(k){return votedList().indexOf(k)>=0;}
+function markVoted(k){
+  var a=votedList();
+  if(a.indexOf(k)<0)a.push(k);
+  try{localStorage.setItem('cm_voted',JSON.stringify(a.slice(-400)));}catch(e){}
+}
 
 /* ---------- Supabase ---------- */
 function initSb(){
@@ -71,18 +217,58 @@ function renderUser(){
 }
 function requireLogin(){if(me)return true;toast('请先登录','warning');openLogin();return false;}
 
-/* ---------- 数据聚合 ---------- */
+/* ---------- 数据聚合（先渲染首屏，再在后台修复偶发乱码） ---------- */
 var DS={tutorials:[],questions:[],discussions:[],software:[],announcements:[]};
+var postOpened=false;
+function applyData(rs,silent){
+  DS.tutorials=rows(rs[0]);DS.questions=rows(rs[1]);DS.discussions=rows(rs[2]);DS.software=rows(rs[3]);DS.announcements=rows(rs[4]);
+  updateStats();renderAnnouncements();renderRank();
+  var detailOpen=$('#cmDetail')&&!$('#cmDetail').classList.contains('hidden');
+  if(!silent){renderFeed();}
+  else if(!detailOpen){renderFeed(true);}
+  if(!postOpened&&pendingPost&&!detailOpen){postOpened=true;var pid=pendingPost;pendingPost=null;openDetail(pid,true);}
+}
+/* 查询变体：代理的乱码位置跟响应字节有关，换个列顺序/列集合能换一个"坏点"，
+   多取几份就有机会拿到干净版本（实测同一请求连取 4 次，坏点会移动）。 */
+function makeQuery(table,orderFn){
+  var keys=null,flip=0;
+  var fn=function(){
+    var cols='*';
+    if(keys&&keys.length){
+      var list=(flip++%2)?keys:keys.slice().reverse();
+      cols=list.join(',');
+    }
+    var b=sb.from(table).select(cols);
+    return orderFn?orderFn(b):b;
+  };
+  fn.seed=function(rows){if(rows&&rows[0])keys=Object.keys(rows[0]);};
+  return fn;
+}
 function loadAll(){
-  Promise.all([
-    sb.from('tutorials').select('*').order('created_at',{ascending:false}),
-    sb.from('questions').select('*').order('is_pinned',{ascending:false}).order('created_at',{ascending:false}),
-    sb.from('software_discussions').select('*').order('created_at',{ascending:false}),
-    sb.from('software').select('id,name,category,description,icon_url,downloads,views,created_at').order('created_at',{ascending:false}).limit(12),
-    sb.from('announcements').select('id,title,content,created_at').order('created_at',{ascending:false})
-  ]).then(function(rs){
-    DS.tutorials=rows(rs[0]);DS.questions=rows(rs[1]);DS.discussions=rows(rs[2]);DS.software=rows(rs[3]);DS.announcements=rows(rs[4]);
-    updateStats();renderAnnouncements();renderFeed();renderRank();
+  var qs=[
+    makeQuery('tutorials',function(b){return b.order('created_at',{ascending:false});}),
+    makeQuery('questions',function(b){return b.order('is_pinned',{ascending:false}).order('created_at',{ascending:false});}),
+    makeQuery('software_discussions',function(b){return b.order('created_at',{ascending:false});}),
+    function(){return sb.from('software').select('id,name,category,description,icon_url,downloads,views,created_at').order('created_at',{ascending:false}).limit(12);},
+    makeQuery('announcements',function(b){return b.order('created_at',{ascending:false});})
+  ];
+  Promise.all(qs.map(function(f){return Promise.resolve(f()).catch(function(e){return {error:e,data:[]};});})).then(function(rs){
+    applyData(rs);
+    // 后台治愈：只对含替换符的表追加请求（换列序取多份，按字段挑干净的），修好后再渲染一次
+    rs.forEach(function(r,i){
+      if(!r||!deepFfd(r.data))return;
+      if(qs[i].seed)qs[i].seed(r.data);
+      var round=0;
+      (function go(){
+        round++;
+        retryMerge(qs[i],4).then(function(b){
+          if(!b||!b.data)return;
+          if(ffdCount(b.data)>=ffdCount(rs[i].data))return;
+          rs[i]=b;applyData(rs,true);
+          if(deepFfd(b.data)&&round<3)go();
+        });
+      })();
+    });
   });
 }
 function renderAnnouncements(){
@@ -102,25 +288,25 @@ function miniMd(s){
   return h.replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>');
 }
 function openNotice(id){
-  var a=(DS.announcements||[]).filter(function(x){return x.id===id;})[0];
+  var a=(DS.announcements||[]).filter(function(x){return String(x.id)===String(id);})[0];
   if(!a){toast('公告不存在或已删除','warning');return;}
   $('#cmNoticeTitle').textContent=cleanTitle(a.title)||'社区公告';
   $('#cmNoticeContent').innerHTML=miniMd(a.content||'');
   $('#cmNoticeMeta').textContent=a.created_at?('发布于 '+new Date(a.created_at).toLocaleString('zh-CN')):'';
-  $('#cmNoticeModal').classList.add('open');
+  openModal('#cmNoticeModal');
 }
-function closeNotice(){$('#cmNoticeModal').classList.remove('open');}
+function closeNotice(){closeModal('#cmNoticeModal');}
 /* 讨论详情 */
 function openDiscuss(id){
-  var x=(DS.discussions||[]).filter(function(d){return d.id===id;})[0];
+  var x=(DS.discussions||[]).filter(function(d){return String(d.id)===String(id);})[0];
   if(!x){toast('讨论不存在或已删除','warning');return;}
   var d=splitDisc(x.content||'');
   $('#cmDiscussTitle').textContent=d.title||'社区讨论';
-  $('#cmDiscussBody').innerHTML=d.html||('<p>'+esc(d.text)+'</p>');
+  $('#cmDiscussBody').innerHTML=d.html||'<p class="cm-discuss-empty">该帖只有标题，暂无更多正文。</p>';
   $('#cmDiscussMeta').innerHTML='<span class="cm-kind discuss">💭 讨论</span><span>👍 '+(x.likes||0)+'</span><span>'+ago(x.created_at)+'</span>';
-  $('#cmDiscussModal').classList.add('open');
+  openModal('#cmDiscussModal');
 }
-function closeDiscuss(){$('#cmDiscussModal').classList.remove('open');}
+function closeDiscuss(){closeModal('#cmDiscussModal');}
 function updateStats(){
   var set=function(id,v){var el=$(id);if(el)el.textContent=v;};
   set('#statTut',DS.tutorials.length);set('#statQ',DS.questions.length);set('#statDis',DS.discussions.length);
@@ -137,20 +323,39 @@ function allItems(){
   var list=[];
   DS.tutorials.forEach(function(x){list.push({type:'tutorial',id:x.id,title:x.title,summary:x.summary||textOf(x.content||''),cat:x.category||'教程',meta:x.meta,views:x.views||0,likes:x.likes||0,time:x.created_at,cover:x.cover||null,raw:x});});
   DS.questions.forEach(function(x){list.push({type:'qa',id:x.id,title:x.title,summary:textOf(x.body||''),cat:x.category||'问答',answers:x.answers_count||0,votes:x.votes||0,pinned:x.is_pinned,featured:x.is_featured,time:x.created_at,raw:x});});
-  DS.discussions.forEach(function(x){var d=splitDisc(x.content||'');list.push({type:'discuss',id:x.id,title:d.title||('讨论 · '+d.text.slice(0,22)),summary:d.text,cat:x.software_id?'软件':'讨论',likes:x.likes||0,time:x.created_at,raw:x});});
+  DS.discussions.forEach(function(x){var d=splitDisc(x.content||'');list.push({type:'discuss',id:x.id,title:d.title||'社区讨论',summary:d.text||d.title,cat:x.software_id?'软件':'讨论',likes:x.likes||0,time:x.created_at,raw:x});});
   DS.software.forEach(function(x){list.push({type:'news',id:x.id,title:x.name,summary:x.description||'',cat:x.category||'软件',downloads:x.downloads||0,views:x.views||0,icon:x.icon_url||null,time:x.created_at,raw:x});});
   (DS.announcements||[]).forEach(function(x){list.push({type:'notice',id:x.id,title:cleanTitle(x.title)||'社区公告',summary:textOf(x.content||''),cat:'公告',time:x.created_at,raw:x});});
   list.sort(function(a,b){return new Date(b.time||0)-new Date(a.time||0);});
   return list;
 }
 function cleanTitle(t){return String(t||'').replace(/^#+\s*/,'').trim();}
-/* 讨论帖：首个标题标签作为标题，其余作为正文 */
+/* 讨论帖：首个标题标签作为标题，其余作为正文；没有标题标签则取首行 */
 function splitDisc(html){
   var d=document.createElement('div');
   d.innerHTML=clean(html);
   var h=d.querySelector('h1,h2,h3');
   var title='';
   if(h&&h.textContent.trim().length<=60){title=h.textContent.trim();h.parentNode&&h.parentNode.removeChild(h);}
+  if(!title){
+    var raw=(d.textContent||'').trim();
+    if(raw&&!d.children.length){
+      var lines=raw.split(/\n+/).map(function(s){return s.trim();}).filter(Boolean);
+      var first=lines[0]||'';
+      if(first){
+        title=first.length>44?first.slice(0,44)+'…':first;
+        var rest=lines.slice(1);
+        d.innerHTML=rest.length?rest.map(function(p){return '<p>'+esc(p)+'</p>';}).join(''):'';
+      }
+    }else{
+      var el=d.firstElementChild;
+      while(el&&!el.textContent.trim())el=el.nextElementSibling;
+      if(el&&el.tagName!=='IMG'){
+        var ft=(el.textContent||'').replace(/\s+/g,' ').trim();
+        if(ft&&ft.length<=60){title=ft;el.parentNode&&el.parentNode.removeChild(el);}
+      }
+    }
+  }
   return {title:title,html:d.innerHTML,text:(d.textContent||'').replace(/\s+/g,' ').trim()};
 }
 function kindLabel(t){return {tutorial:'📖 教程',qa:'💬 问答',discuss:'💭 讨论',news:'📢 资讯',notice:'📢 公告'}[t]||'内容';}
@@ -175,7 +380,10 @@ function feedCard(it){
   else if(it.type==='notice'){meta.push('📢 官方公告');}
   meta.push(ago(it.time));
   var foot='<div class="cm-card-foot">'+meta.map(function(m){return '<span>'+m+'</span>';}).join('')+'<span class="spacer"></span>';
-  if(it.type==='qa')foot+='<button class="cm-vote" data-vote="'+escAttr(it.id)+'">👍 '+(it.votes||0)+'</button>';
+  if(it.type==='qa'){
+    var vd=isVoted('q:'+it.id);
+    foot+='<button class="cm-vote'+(vd?' voted':'')+'" data-vote="'+escAttr(it.id)+'">'+(vd?'👍 已赞':'👍 '+(it.votes||0))+'</button>';
+  }
   foot+='</div>';
   var cls={tutorial:'t-tutorial',qa:'t-qa',discuss:'t-discuss',news:'t-news',notice:'t-notice'}[it.type];
   return '<article class="cm-card '+cls+'" data-type="'+it.type+'" data-id="'+escAttr(it.id)+'">'+
@@ -190,17 +398,47 @@ function feedCard(it){
     foot+
   '</article>';
 }
-function renderFeed(){
+function hotScore(it){
+  var s=(it.likes||0)*3+(it.answers||0)*4+(it.votes||0)*2+(it.downloads||0)*0.05+(it.views||0)*0.01;
+  var t=it.time?new Date(it.time).getTime():0;
+  var days=t?Math.max(0,(Date.now()-t)/86400000):30;
+  return s/(1+days/14); // 时间衰减：两周内权重减半，避免旧帖长期霸榜
+}
+function renderFeed(keep){
   var box=$('#cmList');
   var list=allItems();
   if(curFeed!=='all')list=list.filter(function(x){return x.type===curFeed;});
   if(curCat)list=list.filter(function(x){return (x.cat||'').indexOf(curCat)>=0;});
   if(keyword){var k=keyword.toLowerCase();list=list.filter(function(x){return (x.title+' '+x.summary).toLowerCase().indexOf(k)>=0;});}
-  if(!list.length){box.innerHTML='<div class="cm-empty"><div class="icon">🔍</div><h3>这里还没有内容</h3><p>换个频道或分类看看</p></div>';$('#cmLoadMore').style.display='none';return;}
-  shown=Math.min(pageSize,list.length);
+  if(curSort==='hot'&&list.length>1){
+    list.sort(function(a,b){return hotScore(b)-hotScore(a)||(new Date(b.time||0)-new Date(a.time||0));});
+  }
+  if(!keep||shown<pageSize)shown=pageSize;
+  updateResultInfo(list.length);
+  if(!list.length){
+    box.innerHTML='<div class="cm-empty"><div class="icon">🔍</div><h3>这里还没有内容</h3><p>换个频道或分类看看</p></div>';
+    $('#cmLoadMore').style.display='none';
+    return;
+  }
+  shown=Math.min(shown,list.length);
   box.innerHTML=list.slice(0,shown).map(feedCard).join('');
   $('#cmLoadMore').style.display=list.length>shown?'block':'none';
   bindCards();
+}
+function updateResultInfo(n){
+  var el=$('#cmResultInfo');if(!el)return;
+  var active=!!keyword||!!curCat;
+  if(!active){el.hidden=true;el.innerHTML='';return;}
+  el.hidden=false;
+  el.innerHTML='找到 <b>'+n+'</b> 条内容'+(keyword?' · 关键词「'+esc(keyword)+'」':'')+(curCat?' · 分类「'+esc(curCat)+'」':'')+'<button type="button" id="cmClearFilter"><i class="fas fa-xmark"></i> 清除筛选</button>';
+  var b=$('#cmClearFilter');
+  if(b)b.onclick=function(){
+    keyword='';curCat='';
+    var si=$('#cmSearchInput');if(si)si.value='';
+    var sc=$('#cmSearchClear');if(sc)sc.hidden=true;
+    $$('#cmCatGrid button').forEach(function(x){x.classList.remove('active');});
+    renderFeed();
+  };
 }
 function bindCards(){
   $$('#cmList .cm-card').forEach(function(card){
@@ -218,10 +456,15 @@ function bindCards(){
       e.stopPropagation();
       if(!requireLogin())return;
       var id=btn.dataset.vote;
+      if(isVoted('q:'+id)){toast('你已经赞过这个问题了','warning');return;}
       sb.from('questions').select('votes').eq('id',id).then(function(r){
         var row=pickOne(r);if(r.error||!row)return;
         var v=(parseInt(row.votes,10)||0)+1;
-        sb.from('questions').update({votes:v}).eq('id',id).then(function(){btn.textContent='👍 '+v;btn.classList.add('voted');toast('已点赞');addExp(2);});
+        sb.from('questions').update({votes:v}).eq('id',id).then(function(res2){
+          if(res2.error){toast('点赞失败：'+friendly(res2.error),'error');return;}
+          markVoted('q:'+id);
+          btn.textContent='👍 已赞';btn.classList.add('voted');toast('已点赞');addExp(2);
+        });
       });
     });
   });
@@ -285,12 +528,16 @@ function bindCheckin(){
 }
 
 /* ---------- 频道/分类切换 ---------- */
-function setFeed(f){
+function setFeed(f,opts){
+  opts=opts||{};
+  if(!$('#cmDetail').classList.contains('hidden'))closeDetail(true);
   curFeed=f;
   $$('#cmTabs .cm-tab').forEach(function(t){t.classList.toggle('active',t.dataset.feed===f);});
   if(f==='qa')curCat='';
+  shown=pageSize;
   renderFeed();
-  $('#cmListWrap').scrollIntoView({behavior:'smooth',block:'start'});
+  if(!opts.silent){setUrlParam('feed',f==='all'?'':f);setUrlParam('post',null);}
+  if(!opts.noScroll)$('#cmListWrap').scrollIntoView({behavior:'smooth',block:'start'});
 }
 function bindNav(){
   $$('#cmTabs .cm-tab').forEach(function(t){t.addEventListener('click',function(){setFeed(t.dataset.feed);});});
@@ -306,66 +553,127 @@ function bindNav(){
       var cat=b.dataset.cat;
       curCat=(curCat===cat?'':cat);
       $$('#cmCatGrid button').forEach(function(x){x.classList.toggle('active',x.dataset.cat===curCat);});
-      renderFeed();
+      shown=pageSize;renderFeed();
       $('#cmListWrap').scrollIntoView({behavior:'smooth',block:'start'});
     });
   });
-  var si=$('#cmSearchInput'),st;
-  si.addEventListener('input',function(){clearTimeout(st);st=setTimeout(function(){keyword=si.value.trim();renderFeed();},350);});
-  var lm=$('#cmLoadMore');if(lm)lm.addEventListener('click',function(){shown+=pageSize;renderFeed();});
+  $$('#cmSort button').forEach(function(b){
+    b.addEventListener('click',function(){
+      curSort=b.dataset.sort==='hot'?'hot':'new';
+      $$('#cmSort button').forEach(function(x){x.classList.toggle('active',x.dataset.sort===curSort);});
+      shown=pageSize;renderFeed();
+    });
+  });
+  var si=$('#cmSearchInput'),sc=$('#cmSearchClear'),st;
+  if(si){
+    si.addEventListener('input',function(){
+      if(sc)sc.hidden=!si.value;
+      clearTimeout(st);st=setTimeout(function(){keyword=si.value.trim();shown=pageSize;renderFeed();},300);
+    });
+  }
+  if(sc)sc.addEventListener('click',function(){
+    si.value='';keyword='';sc.hidden=true;shown=pageSize;renderFeed();si.focus();
+  });
+  var lm=$('#cmLoadMore');if(lm)lm.addEventListener('click',function(){shown+=pageSize;renderFeed(true);});
 }
 
-/* ---------- 问答详情（沿用已验证逻辑） ---------- */
-function openDetail(id){
+/* ---------- 问答详情：先渲染首屏，再后台治愈乱码 ---------- */
+function openDetail(id,fromUrl){
   cache.qid=id;
-  sb.from('questions').select('*').eq('id',id).then(function(r){
+  if(!fromUrl)setUrlParam('post',id);
+  var mk=function(){return sb.from('questions').select('*').eq('id',id);};
+  Promise.resolve(mk()).then(function(r){
     var q=pickOne(r);
     if(r.error||!q){toast('内容加载失败','error');return;}
-    cache.q=q;
-    sb.from('questions').update({views:(parseInt(q.views,10)||0)+1}).eq('id',id).then(function(){});
-    $('#cmListWrap').classList.add('hidden');
-    var d=$('#cmDetail');
-    d.innerHTML=
-      '<button class="cm-back" id="cmBack"><i class="fas fa-arrow-left"></i> 返回列表</button>'+
-      '<div class="cm-detail">'+
-        '<div class="cm-card-top"><span class="cm-kind qa">💬 问答</span><span class="cm-card-cat">'+esc(q.category||'其他')+'</span>'+(q.is_pinned?'<span class="cm-badge pin">📌 置顶</span>':'')+(q.is_featured?'<span class="cm-badge feature">⭐ 精华</span>':'')+'</div>'+
-        '<div class="cm-q-title">'+esc(q.title)+'</div>'+
-        '<div class="cm-q-meta"><span>👁 '+((parseInt(q.views,10)||0)+1)+' 浏览</span><span>💬 '+(q.answers_count||0)+' 回答</span><span>'+ago(q.created_at)+'</span></div>'+
-        '<div class="cm-q-body">'+clean(q.body)+'</div>'+
-        '<div class="cm-q-actions"><button class="btn btn-sm" id="cmVoteQ">👍 '+(q.votes||0)+'</button><button class="btn btn-sm btn-primary" id="cmAnswerBtn"><i class="fas fa-pen"></i> 写回答</button></div>'+
-        '<h3 class="cm-section-title">💬 全部回答 <span id="ansCount">'+(q.answers_count||0)+'</span></h3>'+
-        '<div id="cmAnswers"><div class="cm-skel"></div></div>'+
-      '</div>';
-    d.classList.remove('hidden');
-    $('#cmBack').onclick=closeDetail;
-    $('#cmVoteQ').onclick=function(){
-      if(!requireLogin())return;
-      sb.from('questions').update({votes:(parseInt(q.votes,10)||0)+1}).eq('id',id).then(function(){$('#cmVoteQ').textContent='👍 '+((parseInt(q.votes,10)||0)+1);toast('已点赞');addExp(2);});
-    };
-    $('#cmAnswerBtn').onclick=function(){if(requireLogin())openAnswer(id);};
-    loadAnswers(id);
-    window.scrollTo({top:0,behavior:'smooth'});
+    renderDetail(q,id,false);
+    if(deepFfd(q)){
+      var keys=Object.keys(q),flip=0;
+      var mk2=function(){
+        var list=(flip++%2)?keys:keys.slice().reverse();
+        return sb.from('questions').select(list.join(',')).eq('id',id);
+      };
+      retryMerge(mk2,4).then(function(b){
+        if(!b||!b.data||!b.data.length)return;
+        if(String(cache.qid)!==String(id))return;
+        var q2=b.data[0];
+        if(ffdCount(q2)>=ffdCount(q))return;
+        renderDetail(q2,id,true);
+      });
+    }
   });
 }
-function closeDetail(){$('#cmDetail').classList.add('hidden');$('#cmDetail').innerHTML='';$('#cmListWrap').classList.remove('hidden');renderFeed();}
+function renderDetail(q,id,isHeal){
+  cache.q=q;
+  if(!isHeal)sb.from('questions').update({views:(parseInt(q.views,10)||0)+1}).eq('id',id).then(function(){});
+  $('#cmListWrap').classList.add('hidden');
+  var d=$('#cmDetail');
+  d.innerHTML=
+    '<button class="cm-back" id="cmBack"><i class="fas fa-arrow-left"></i> 返回列表</button>'+
+    '<div class="cm-detail">'+
+      '<div class="cm-card-top"><span class="cm-kind qa">💬 问答</span><span class="cm-card-cat">'+esc(q.category||'其他')+'</span>'+(q.is_pinned?'<span class="cm-badge pin">📌 置顶</span>':'')+(q.is_featured?'<span class="cm-badge feature">⭐ 精华</span>':'')+'</div>'+
+      '<div class="cm-q-title">'+esc(q.title)+'</div>'+
+      '<div class="cm-q-meta"><span>👁 '+((parseInt(q.views,10)||0)+1)+' 浏览</span><span>💬 '+(q.answers_count||0)+' 回答</span><span>'+ago(q.created_at)+'</span></div>'+
+      '<div class="cm-q-body">'+clean(q.body)+'</div>'+
+      '<div class="cm-q-actions"><button class="btn btn-sm'+(isVoted('q:'+id)?' voted':'')+'" id="cmVoteQ">'+(isVoted('q:'+id)?'👍 已赞':'👍 '+(q.votes||0))+'</button><button class="btn btn-sm btn-primary" id="cmAnswerBtn"><i class="fas fa-pen"></i> 写回答</button><button class="btn btn-sm" id="cmShare"><i class="fas fa-link"></i> 复制链接</button></div>'+
+      '<h3 class="cm-section-title">💬 全部回答 <span id="ansCount">'+(q.answers_count||0)+'</span></h3>'+
+      '<div id="cmAnswers"><div class="cm-skel"></div></div>'+
+    '</div>';
+  d.classList.remove('hidden');
+  $('#cmBack').onclick=function(){closeDetail();};
+  $('#cmVoteQ').onclick=function(){
+    if(!requireLogin())return;
+    if(isVoted('q:'+id)){toast('你已经赞过这个问题了','warning');return;}
+    sb.from('questions').update({votes:(parseInt(q.votes,10)||0)+1}).eq('id',id).then(function(r){
+      if(r.error){toast('点赞失败：'+friendly(r.error),'error');return;}
+      markVoted('q:'+id);
+      $('#cmVoteQ').textContent='👍 已赞';$('#cmVoteQ').classList.add('voted');
+      toast('已点赞');addExp(2);
+    });
+  };
+  $('#cmAnswerBtn').onclick=function(){if(requireLogin())openAnswer(id);};
+  if($('#cmShare'))$('#cmShare').onclick=function(){
+    copyText(location.origin+'/community.html?post='+encodeURIComponent(id)).then(function(){toast('链接已复制，可直接分享','success');}).catch(function(){toast('复制失败，请手动复制地址栏链接','warning');});
+  };
+  if(!isHeal){loadAnswers(id);window.scrollTo({top:0,behavior:'smooth'});}
+}
+function closeDetail(fromUrl){
+  $('#cmDetail').classList.add('hidden');$('#cmDetail').innerHTML='';
+  $('#cmListWrap').classList.remove('hidden');renderFeed();
+  if(!fromUrl)setUrlParam('post',null);
+}
+function copyText(text){
+  if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(text);
+  return new Promise(function(res,rej){
+    try{
+      var ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';
+      document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);res();
+    }catch(e){rej(e);}
+  });
+}
 function loadAnswers(qid){
-  sb.from('answers').select('*').eq('question_id',qid).order('created_at',{ascending:true}).then(function(res){
+  healQuery(function(){return sb.from('answers').select('*').eq('question_id',qid).order('created_at',{ascending:true});},3).then(function(res){
     var box=$('#cmAnswers');if(!box)return;
     var data=rows(res);
     if(!data.length){box.innerHTML='<div class="cm-empty" style="padding:30px"><div class="icon">🪑</div><p>还没有回答，快来抢沙发！</p></div>';return;}
     box.innerHTML=data.map(function(a){
+      var vd=isVoted('a:'+a.id);
       return '<div class="cm-answer"><div class="cm-answer-meta"><span>🙋 匿名用户</span><span>'+ago(a.created_at)+'</span></div>'+
         '<div class="cm-answer-body">'+clean(a.body)+'</div>'+
-        '<div class="cm-answer-foot"><button class="cm-vote" data-avote="'+escAttr(a.id)+'">👍 '+(a.votes||0)+'</button></div></div>';
+        '<div class="cm-answer-foot"><button class="cm-vote'+(vd?' voted':'')+'" data-avote="'+escAttr(a.id)+'">'+(vd?'👍 已赞':'👍 '+(a.votes||0))+'</button></div></div>';
     }).join('');
     $$('[data-avote]',box).forEach(function(btn){
       btn.onclick=function(){
         if(!requireLogin())return;
         var id=btn.dataset.avote;
+        if(isVoted('a:'+id)){toast('你已经赞过这条回答了','warning');return;}
         sb.from('answers').select('votes').eq('id',id).then(function(r){
           var row=pickOne(r);if(r.error||!row)return;
           var v=(parseInt(row.votes,10)||0)+1;
-          sb.from('answers').update({votes:v}).eq('id',id).then(function(){btn.textContent='👍 '+v;btn.classList.add('voted');});
+          sb.from('answers').update({votes:v}).eq('id',id).then(function(res2){
+            if(res2.error)return;
+            markVoted('a:'+id);
+            btn.textContent='👍 已赞';btn.classList.add('voted');
+          });
         });
       };
     });
@@ -389,9 +697,10 @@ function setAuthMode(m){
   }
   authMsg('');
 }
-function openLogin(){setAuthMode('login');$('#cmLoginModal').classList.add('open');}
-function closeLogin(){$('#cmLoginModal').classList.remove('open');}
-function openAnswer(qid){$('#cmAnswerModal').classList.add('open');$('#cmAnswerModal').dataset.qid=qid;}
+function openLogin(){setAuthMode('login');openModal('#cmLoginModal');setTimeout(function(){var e=$('#cmAuthEmail');if(e&&!e.value)e.focus();},120);}
+function closeLogin(){closeModal('#cmLoginModal');}
+function openAnswer(qid){$('#cmAnswerModal').dataset.qid=qid;openModal('#cmAnswerModal');setTimeout(function(){var b=$('#cmAnswerBody');if(b)b.focus();},120);}
+function closeAnswer(){closeModal('#cmAnswerModal');}
 function friendly(err){
   if(!err)return '操作失败';
   var m=(err.message||String(err)).toLowerCase();
@@ -406,9 +715,9 @@ function friendly(err){
 function bindModals(){
   if($('#cmDiscussClose'))$('#cmDiscussClose').onclick=closeDiscuss;
   if($('#cmDiscussOk'))$('#cmDiscussOk').onclick=closeDiscuss;
-  $('#cmAnswerClose').onclick=function(){$('#cmAnswerModal').classList.remove('open');};
-  $('#cmAnswerCancel').onclick=function(){$('#cmAnswerModal').classList.remove('open');};
-  $('#cmLoginClose').onclick=closeLogin;
+  if($('#cmAnswerClose'))$('#cmAnswerClose').onclick=closeAnswer;
+  if($('#cmAnswerCancel'))$('#cmAnswerCancel').onclick=closeAnswer;
+  if($('#cmLoginClose'))$('#cmLoginClose').onclick=closeLogin;
   if($('#cmNoticeClose'))$('#cmNoticeClose').onclick=closeNotice;
   if($('#cmNoticeOk'))$('#cmNoticeOk').onclick=closeNotice;
   $$('.cm-auth-tab').forEach(function(t){t.onclick=function(){setAuthMode(t.dataset.authmode);};});
@@ -453,7 +762,7 @@ function bindModals(){
     sb.from('answers').insert([{question_id:qid,body:clean(body),votes:0}]).then(function(r){
       btn.disabled=false;btn.textContent='发布回答';
       if(r.error){toast('回答失败：'+friendly(r.error),'error');return;}
-      $('#cmAnswerModal').classList.remove('open');$('#cmAnswerBody').innerHTML='';toast('回答成功！');addExp(5);
+      closeAnswer();$('#cmAnswerBody').innerHTML='';toast('回答成功！');addExp(5);
       sb.from('questions').select('answers_count').eq('id',qid).then(function(r2){
         var row=pickOne(r2);if(!r2.error&&row)sb.from('questions').update({answers_count:(parseInt(row.answers_count,10)||0)+1}).eq('id',qid).then(function(){});
       });
@@ -478,64 +787,43 @@ function bindTheme(){
   };
 }
 
-/* ---------- 横幅动态背景：canvas 漂浮光点 ---------- */
-function initParticles(){
-  var cv=$('#cmParticles');if(!cv)return;
-  var reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if(reduce)return; // 尊重系统减少动态设置
-  var ctx=cv.getContext('2d'),W=0,H=0,dpr=Math.min(window.devicePixelRatio||1,2),ps=[],raf=null,visible=true;
-  var COLORS=['120,180,255','160,140,255','90,220,200','255,255,255'];
-  function resize(){
-    var r=cv.getBoundingClientRect();W=r.width;H=r.height;
-    cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);
-    var target=Math.max(26,Math.min(56,Math.round(W/26)));
-    ps=[];for(var i=0;i<target;i++)ps.push(mk());
-  }
-  function mk(){
-    return {
-      x:Math.random()*W, y:Math.random()*H,
-      r:Math.random()*1.8+.5,
-      vy:-(Math.random()*.22+.06), vx:(Math.random()-.5)*.12,
-      a:Math.random()*.5+.15, ph:Math.random()*Math.PI*2,
-      sp:Math.random()*.02+.008,
-      c:COLORS[Math.floor(Math.random()*COLORS.length)]
-    };
-  }
-  function frame(){
-    if(!visible){raf=null;return;}
-    ctx.clearRect(0,0,W,H);
-    for(var i=0;i<ps.length;i++){
-      var p=ps[i];
-      p.y+=p.vy;p.x+=p.vx;p.ph+=p.sp;
-      if(p.y<-6){p.y=H+6;p.x=Math.random()*W;}
-      if(p.x<-6)p.x=W+6;else if(p.x>W+6)p.x=-6;
-      var alpha=p.a*(.55+.45*Math.sin(p.ph));
-      ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
-      ctx.fillStyle='rgba('+p.c+','+alpha.toFixed(3)+')';ctx.fill();
-      if(p.r>1.6){ctx.beginPath();ctx.arc(p.x,p.y,p.r*3,0,Math.PI*2);ctx.fillStyle='rgba('+p.c+','+(alpha*.12).toFixed(3)+')';ctx.fill();}
-    }
-    raf=requestAnimationFrame(frame);
-  }
-  resize();frame();
-  var rt;window.addEventListener('resize',function(){clearTimeout(rt);rt=setTimeout(resize,150);});
-  document.addEventListener('visibilitychange',function(){
-    visible=!document.hidden;
-    if(visible&&!raf)raf=requestAnimationFrame(frame);
-  });
-}
+/* ---------- 横幅动态背景已移除（保留纯 CSS 场景，减少绘制开销） ---------- */
 
-/* 从 URL 参数 ?feed= 定位频道，供首页"教程/问答"入口直达 */
+/* 从 URL 参数 ?feed= 定位频道、?post= 直达帖子，供分享与浏览器前进后退 */
 function applyFeedFromUrl(){
   try{
-    var f=new URLSearchParams(location.search).get('feed');
+    var q=new URLSearchParams(location.search);
+    var f=q.get('feed');
     var allowed={tutorial:1,qa:1,discuss:1,news:1,all:1};
-    if(f&&allowed[f]&&typeof setFeed==='function'){
+    if(f&&allowed[f]){
       curFeed=f;
       if(f==='qa')curCat='';
       $$('#cmTabs .cm-tab').forEach(function(t){t.classList.toggle('active',t.dataset.feed===f);});
-      renderFeed();
     }
+    var p=q.get('post');
+    if(p)pendingPost=p;
   }catch(e){}
+}
+function bindGlobal(){
+  document.addEventListener('keydown',function(e){
+    if(e.key==='Escape'||e.keyCode===27)closeTopModal();
+  });
+  window.addEventListener('popstate',function(){
+    try{
+      var q=new URLSearchParams(location.search);
+      var f=q.get('feed')||'all';
+      var allowed={tutorial:1,qa:1,discuss:1,news:1,all:1};
+      if(!allowed[f])f='all';
+      if(f!==curFeed){
+        curFeed=f;
+        $$('#cmTabs .cm-tab').forEach(function(t){t.classList.toggle('active',t.dataset.feed===f);});
+        shown=pageSize;renderFeed();
+      }
+      var p=q.get('post');
+      if(p)openDetail(p,true);
+      else if(!$('#cmDetail').classList.contains('hidden'))closeDetail(true);
+    }catch(e){}
+  });
 }
 
 /* 发布页跳回时携带的提示 */
@@ -549,5 +837,5 @@ function flash(){
   }catch(e){}
 }
 
-applyTheme();bindTheme();bindModals();bindNav();bindCheckin();renderCheckin();initSb();applyFeedFromUrl();flash();
+applyTheme();bindTheme();bindModals();bindNav();bindCheckin();renderCheckin();bindGlobal();initSb();applyFeedFromUrl();flash();
 })();

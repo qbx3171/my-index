@@ -8,13 +8,13 @@
 <link rel="canonical" href="https://www.lezhesoft.cn/community.html">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230077ff'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-size='40' font-family='Arial,sans-serif' font-weight='700' fill='white'%3E%E4%B9%90%3C/text%3E%3C/svg%3E">
 <script>if(location.protocol==="http:"&&/(^|\.)lezhesoft\.cn$/.test(location.hostname))location.replace("https://"+location.host+location.pathname+location.search+location.hash);</script>
-<link rel="stylesheet" href="/assets/community.css?v=20261214b">
+<link rel="stylesheet" href="/assets/community.css?v=20261214c">
 <script>
 /* Font Awesome 多 CDN 备份加载（与首页一致） */
 (function(){var urls=['https://cdn.bootcdn.net/ajax/libs/font-awesome/6.5.0/css/all.min.css','https://registry.npmmirror.com/@fortawesome/fontawesome-free/6.5.0/files/css/all.min.css','https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.0/css/all.min.css','https://unpkg.com/@fortawesome/fontawesome-free@6.5.0/css/all.min.css'];var i=0;function load(){if(i>=urls.length)return;var l=document.createElement('link');l.rel='stylesheet';l.href=urls[i++];l.onload=function(){};l.onerror=load;document.head.appendChild(l);}load();})();
 </script>
 <script src="/supabase.umd.js" defer></script>
-<script src="/assets/community.js?v=20261214b" defer></script>
+<script src="/assets/community.js?v=20261214c" defer></script>
 </head>
 <body>
 
@@ -87,9 +87,14 @@
           <button class="cm-tab" data-feed="news"><i class="fas fa-bullhorn"></i> 资讯</button>
         </div>
         <div class="cm-feed-tools">
-          <div class="cm-search"><i class="fas fa-magnifying-glass"></i><input type="text" id="cmSearchInput" placeholder="搜索教程、问答、讨论…"></div>
+          <div class="cm-search"><i class="fas fa-magnifying-glass"></i><input type="text" id="cmSearchInput" placeholder="搜索教程、问答、讨论…"><button type="button" class="cm-search-clear" id="cmSearchClear" aria-label="清空搜索" hidden><i class="fas fa-xmark"></i></button></div>
+          <div class="cm-sort" id="cmSort" role="group" aria-label="排序方式">
+            <button type="button" class="active" data-sort="new"><i class="fas fa-clock"></i> 最新</button>
+            <button type="button" data-sort="hot"><i class="fas fa-fire"></i> 最热</button>
+          </div>
           <a class="btn btn-primary" id="cmNewBtn" href="/community-new.html"><i class="fas fa-pen-to-square"></i> 我要发布</a>
         </div>
+        <div class="cm-result-info" id="cmResultInfo" hidden></div>
       </div>
 
       <div id="cmListWrap">
