@@ -647,10 +647,9 @@ hist.classList.remove('open');
 });
 }else if(keyword){
 searchDebounceTimer=setTimeout(function(){
-var kw=keyword.toLowerCase();
-var matches=cache.software.filter(function(s){if(!s.name)return false;return s.name.toLowerCase().includes(kw);}).slice(0,8);
+var matches=cache.software.filter(function(s){return matchSearch(s,keyword);}).sort(function(a,b){return searchScore(b,keyword)-searchScore(a,keyword);}).slice(0,8);
 if(matches.length){
-sug.innerHTML=matches.map(function(s){var name=s.name||'未命名';return '<div class="item" data-name="'+escapeAttr(name)+'">'+renderIcon(s)+' '+escapeHTML(name)+'</div>';}).join('');
+sug.innerHTML=matches.map(function(s){var name=s.name||'未命名';return '<div class="item" data-name="'+escapeAttr(name)+'">'+renderIcon(s)+' '+escapeHTML(name)+(s.category?'<span class="sug-cat">'+escapeHTML(s.category)+'</span>':'')+'</div>';}).join('');
 sug.classList.add('open');
 sug.querySelectorAll('.item').forEach(function(el){
 el.addEventListener('click',function(){
@@ -1268,7 +1267,100 @@ if(overlay){overlay.addEventListener('click',function(){if(isMobile())closeSideb
 document.addEventListener('click',function(e){if(isMobile()&&isOpen){var sidebarEl=document.getElementById('sidebarCategories');var triggerEl=document.getElementById('mobileToggleSidebar');if(!sidebarEl.contains(e.target)&&!triggerEl.contains(e.target))closeSidebar();}});
 function getPinyin(text){if(!text)return '';try{if(!window.pinyinPro)return text;var r=window.pinyinPro.pinyin(text,{toneType:'none',type:'array'});return Array.isArray(r)?r.join(''):String(r);}catch(e){return text;}}
 function getPinyinFirst(text){if(!text)return '';try{if(!window.pinyinPro)return text;var r=window.pinyinPro.pinyin(text,{pattern:'first',toneType:'none',type:'array'});return Array.isArray(r)?r.join(''):String(r);}catch(e){return text;}}
-function matchSearch(software,keyword){if(!keyword)return true;var kw=keyword.toLowerCase().trim();var name=(software.name||'').toLowerCase();var desc=(software.description||'').toLowerCase();if(name.includes(kw)||desc.includes(kw))return true;var namePinyin=getPinyin(name);var descPinyin=getPinyin(desc);if(namePinyin.includes(kw)||descPinyin.includes(kw))return true;var nameFirst=getPinyinFirst(name);var descFirst=getPinyinFirst(desc);if(nameFirst.includes(kw)||descFirst.includes(kw))return true;return false;}
+/* 行业简称 → 全称关键词。用户搜「PS」也能命中「Adobe Photoshop」。
+   键为用户可能输入的简称（小写），值为一组用于匹配名称/描述的全称关键词。 */
+var SOFT_ALIASES={
+  'ps':['photoshop'],
+  'pr':['premiere'],
+  'ae':['after effects','aftereffects'],
+  'ai':['illustrator'],
+  'lr':['lightroom'],
+  'lrc':['lightroom classic'],
+  'id':['indesign'],
+  'au':['audition'],
+  'me':['media encoder'],
+  'br':['bridge'],
+  'an':['animate'],
+  'c4d':['cinema 4d','cinema4d'],
+  '3dmax':['3ds max','3dsmax'],
+  '3dsmax':['3ds max'],
+  'max':['3ds max'],
+  'maya':['maya'],
+  'su':['sketchup'],
+  'cd':['coreldraw'],
+  'fcp':['final cut pro','finalcutpro'],
+  'fcpx':['final cut pro','finalcutpro'],
+  '达芬奇':['davinci','resolve'],
+  'office':['365','wps'],
+  'excel':['excel'],
+  'word':['word'],
+  'ppt':['powerpoint']
+};
+/* 统一搜索匹配。
+   - 普通关键词：名称/描述子串匹配（保持原有行为）+ 拼音/首字母匹配。
+   - 已知简称（ps/pr/ae/c4d…）：原词按「词边界」匹配名称（避免 pr 命中满屏的 Pro），
+     再用别名对应的全称做宽松匹配（命中 Adobe Photoshop 这类）。 */
+function matchSearch(software,keyword){
+  if(!keyword)return true;
+  var kw=(keyword||'').toLowerCase().trim();
+  if(!kw)return true;
+  var name=(software.name||'').toLowerCase();
+  var desc=(software.description||'').toLowerCase();
+  var blob=name+' '+desc;
+  var blobNS=blob.replace(/\s+/g,'');
+  var nameNS=name.replace(/\s+/g,'');
+  var alias=SOFT_ALIASES[kw];
+  // 1. 原词匹配
+  if(alias){
+    // 简称：词边界匹配名称，避免 "pr" 把所有 "Pro" 都搜出来
+    try{
+      var esc=kw.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+      var re=new RegExp('(^|[^a-z0-9])'+esc+'([^a-z0-9]|$)','i');
+      if(re.test(name))return true;
+    }catch(e){ if(name.indexOf(kw)>=0)return true; }
+  }else{
+    if(blob.indexOf(kw)>=0||blobNS.indexOf(kw.replace(/\s+/g,''))>=0)return true;
+  }
+  // 2. 别名全称匹配（宽松，含去空格变体）
+  if(alias){
+    for(var i=0;i<alias.length;i++){
+      var a=alias[i];
+      if(blob.indexOf(a)>=0||blobNS.indexOf(a.replace(/\s+/g,''))>=0)return true;
+    }
+  }
+  // 3. 拼音 / 首字母匹配（仅中文关键词启用；英文简称跳过，避免 CleanPilot/TikTok 之类被拼音误命中）
+  if(!alias&&/[\u4e00-\u9fa5]/.test(kw)){
+    var py=(getPinyin(name)+' '+getPinyin(desc)).toLowerCase();
+    var pf=(getPinyinFirst(name)+' '+getPinyinFirst(desc)).toLowerCase();
+    if(py.indexOf(kw)>=0||pf.indexOf(kw)>=0)return true;
+  }
+  return false;
+}
+/* 搜索结果相关性打分：名称命中优先于描述命中，用于结果排序。 */
+function searchScore(software,keyword){
+  var kw=(keyword||'').toLowerCase().trim();if(!kw)return 0;
+  var name=(software.name||'').toLowerCase(),desc=(software.description||'').toLowerCase();
+  var alias=SOFT_ALIASES[kw];
+  var score=0;
+  if(alias){
+    // 简称：名称词边界命中最高
+    try{
+      var esc=kw.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+      if(new RegExp('(^|[^a-z0-9])'+esc+'([^a-z0-9]|$)','i').test(name))score=Math.max(score,90);
+    }catch(e){}
+    alias.forEach(function(a){
+      if(name.indexOf(a)>=0)score=Math.max(score,80);
+      else if(desc.indexOf(a)>=0)score=Math.max(score,20);
+    });
+  }else{
+    if(name.indexOf(kw)>=0)score=Math.max(score,70);
+    else if(desc.indexOf(kw)>=0)score=Math.max(score,15);
+    if(/[\u4e00-\u9fa5]/.test(kw)){
+      if(getPinyin(name).toLowerCase().indexOf(kw)>=0||getPinyinFirst(name).toLowerCase().indexOf(kw)>=0)score=Math.max(score,45);
+    }
+  }
+  return score;
+}
 function parseVideoUrl(v){if(!v)return '';var isYoutube=v.includes('youtube.com')||v.includes('youtu.be');var isBilibili=v.includes('bilibili.com')||v.includes('b23.tv');if(isYoutube){var m=v.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([^&?]+)/);if(m)return 'https://www.youtube.com/embed/'+m[1];}if(isBilibili){var b=v.match(/b23\.tv\/([a-zA-Z0-9]+)/)||v.match(/bilibili\.com\/video\/([a-zA-Z0-9]+)/);if(b)return 'https://player.bilibili.com/player.html?bvid='+b[1];}return v;}
 function loadComments(tutorialId){
 if(!tutorialId)return;
@@ -3150,12 +3242,18 @@ if(isMobile()&&isOpen)closeSidebar();
 });
 });
 }
+var _hasKw=!!keyword;
 if(keyword){var kw=keyword.toLowerCase();list=list.filter(function(s){return matchSearch(s,kw);});}
 if(self.currentCategory!=='all')list=list.filter(function(s){return s.category===self.currentCategory;});
 if(self.platformFilter!=='all')list=list.filter(function(s){return(s.platforms||[]).includes(self.platformFilter);});
 if(self.sortBy==='views')list.sort(function(a,b){return(b.views||0)-(a.views||0);});
 else if(self.sortBy==='downloads')list.sort(function(a,b){return(b.downloads||0)-(a.downloads||0);});
-else list.sort(function(a,b){return new Date(b.created_at)-new Date(a.created_at);});
+else{
+  list.sort(function(a,b){
+    if(_hasKw){var d=searchScore(b,keyword)-searchScore(a,keyword);if(d)return d;}
+    return new Date(b.created_at)-new Date(a.created_at);
+  });
+}
 currentFilteredList=list;
 if(keyword)document.getElementById('listSub').textContent='搜索结果: "'+keyword+'" ('+list.length+'项)';
 else if(self.currentCategory!=='all')document.getElementById('listSub').textContent=self.currentCategory+' ('+list.length+'项)';
