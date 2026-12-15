@@ -429,11 +429,13 @@ function onReady(){
   sb.auth.getSession().then(function(r){
     me=(r.data&&r.data.session&&r.data.session.user)||null;
     renderUser();
+    loadPoints();
     syncMyLikes().then(function(){return loadPenalty();}).then(function(){loadAll();},function(){loadAll();});
   });
   sb.auth.onAuthStateChange(function(_e,sess){
     var had=!!me;
     me=(sess&&sess.user)||null;renderUser();renderCheckin();
+    if(me)loadPoints();else{EXP={uid:null,points:0,streak:0,last_checkin:null};renderCheckin();}
     if(!me)applyPenalty(null);
     if(me&&!had){
       syncMyLikes().then(function(){return loadPenalty();}).then(function(){
@@ -551,7 +553,7 @@ function loadAll(){
     makeQuery('questions',function(b){return b.order('is_pinned',{ascending:false}).order('created_at',{ascending:false});}),
     makeQuery('software_discussions',function(b){return b.order('created_at',{ascending:false});}),
     function(){return sb.from('software').select('id,name,category,description,icon_url,downloads,views,created_at').order('created_at',{ascending:false}).limit(12);},
-    makeQuery('announcements',function(b){return b.order('created_at',{ascending:false});})
+    makeQuery('announcements',function(b){return b.order('pinned',{ascending:false}).order('created_at',{ascending:false});})
   ];
   Promise.all(qs.map(function(f){return Promise.resolve(f()).catch(function(e){return {error:e,data:[]};});})).then(function(rs){
     applyData(rs);
@@ -574,10 +576,14 @@ function loadAll(){
 }
 function renderAnnouncements(){
   var box=$('#cmNoticeBody');if(!box)return;
-  var a=DS.announcements||[];
+  var a=(DS.announcements||[]).slice().sort(function(x,y){
+    var xp=x.pinned?1:0,yp=y.pinned?1:0;
+    if(xp!==yp)return yp-xp;
+    return new Date(y.created_at||0)-new Date(x.created_at||0);
+  });
   if(!a.length)return; // 无公告时保留 HTML 里的默认 3 条
   box.innerHTML=a.slice(0,6).map(function(x){
-    return '<p data-notice="'+escAttr(x.id)+'"><span class="dot"></span>'+esc(cleanTitle(x.title)||textOf(x.content||''))+'</p>';
+    return '<p data-notice="'+escAttr(x.id)+'"'+(x.pinned?' class="is-pinned"':'')+'><span class="dot"></span>'+(x.pinned?'<span class="cm-notice-pin">置顶</span>':'')+esc(cleanTitle(x.title)||textOf(x.content||''))+'</p>';
   }).join('');
   $$('#cmNoticeBody p[data-notice]').forEach(function(p){
     p.addEventListener('click',function(){openNotice(p.dataset.notice);});
@@ -1163,8 +1169,12 @@ function allItems(){
     list.push({type:'discuss',id:x.id,title:d.title||'社区讨论',summary:d.text||d.title,cat:cat,likes:x.likes||0,replies:rc[String(x.id)]||0,time:x.created_at,raw:x});
   });
   DS.software.forEach(function(x){list.push({type:'news',id:x.id,title:x.name,summary:x.description||'',cat:x.category||'软件',downloads:x.downloads||0,views:x.views||0,icon:x.icon_url||null,time:x.created_at,raw:x});});
-  (DS.announcements||[]).forEach(function(x){list.push({type:'notice',id:x.id,title:cleanTitle(x.title)||'社区公告',summary:textOf(x.content||''),cat:'公告',time:x.created_at,raw:x});});
-  list.sort(function(a,b){return new Date(b.time||0)-new Date(a.time||0);});
+  (DS.announcements||[]).forEach(function(x){list.push({type:'notice',id:x.id,title:cleanTitle(x.title)||'社区公告',summary:textOf(x.content||''),cat:'公告',pinned:!!x.pinned,time:x.created_at,raw:x});});
+  list.sort(function(a,b){
+    var ap=(a.type==='notice'&&a.pinned)?1:0,bp=(b.type==='notice'&&b.pinned)?1:0;
+    if(ap!==bp)return bp-ap;
+    return new Date(b.time||0)-new Date(a.time||0);
+  });
   return list;
 }
 function cleanTitle(t){return String(t||'').replace(/^#+\s*/,'').trim();}
@@ -1212,6 +1222,8 @@ function feedCard(it){
   if(it.type==='qa'){
     if(it.pinned)badges+='<span class="cm-badge pin">📌 置顶</span>';
     if(it.featured)badges+='<span class="cm-badge feature">⭐ 精华</span>';
+  }else if(it.type==='notice'&&it.pinned){
+    badges+='<span class="cm-badge pin">📌 置顶</span>';
   }
   var cover='';
   if(it.type==='tutorial'&&it.cover)cover='<img class="cm-cover" src="'+escAttr(it.cover)+'" alt="'+escAttr(it.title)+'" loading="lazy" onerror="this.style.display=\'none\'">';
@@ -1329,16 +1341,33 @@ function renderRank(){
   });
 }
 
-/* ---------- 签到 + 成长值 ---------- */
+/* ---------- 签到 + 成长值（以云端 user_points / checkins 为准，跨设备同步） ---------- */
 var LEVELS=[{min:0,name:'见习成员'},{min:100,name:'初级创作者'},{min:300,name:'活跃创作者'},{min:600,name:'资深创作者'},{min:1000,name:'社区达人'},{min:2000,name:'荣耀元老'}];
-function userKey(){return 'cm_exp_'+(me?me.id:'guest');}
-function getExp(){return parseInt(localStorage.getItem(userKey())||'0',10)||0;}
-function addExp(n){var k=userKey();localStorage.setItem(k,(getExp()+n));renderCheckin();}
+var EXP={uid:null,points:0,streak:0,last_checkin:null};
+function expCacheKey(uid){return 'cm_exp_'+(uid||'guest');}
+function streakCacheKey(uid){return 'cm_streak_'+(uid||'guest');}
+function pad2(n){return n<10?'0'+n:''+n;}
+function dateStr(d){return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());}
+function todayStr(){return dateStr(new Date());}
+function yesterdayStr(){var d=new Date();d.setDate(d.getDate()-1);return dateStr(d);}
 function levelOf(exp){var lv=0;for(var i=0;i<LEVELS.length;i++){if(exp>=LEVELS[i].min)lv=i;}return lv;}
-function streakKey(){return 'cm_streak_'+(me?me.id:'guest');}
-function todayStr(){var d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();}
+function expCacheWrite(){
+  if(!EXP.uid)return;
+  try{
+    localStorage.setItem(expCacheKey(EXP.uid),String(EXP.points));
+    localStorage.setItem(streakCacheKey(EXP.uid),String(EXP.streak));
+    localStorage.setItem('cm_last_'+EXP.uid,EXP.last_checkin||'');
+  }catch(e){}
+}
+function expSet(points,streak,last){
+  EXP.points=parseInt(points,10)||0;
+  EXP.streak=parseInt(streak,10)||0;
+  EXP.last_checkin=last||null;
+  expCacheWrite();
+  renderCheckin();
+}
 function renderCheckin(){
-  var exp=getExp(),lv=levelOf(exp),cur=LEVELS[lv],next=LEVELS[lv+1];
+  var exp=EXP.points||0,lv=levelOf(exp),cur=LEVELS[lv],next=LEVELS[lv+1];
   var el=function(id){return $(id);};
   if(el('#ciLevel'))el('#ciLevel').textContent='Lv.'+(lv+1)+' '+cur.name;
   if(el('#ciExp'))el('#ciExp').textContent=exp;
@@ -1347,23 +1376,106 @@ function renderCheckin(){
     el('#ciBar').style.width=Math.max(0,Math.min(100,pct))+'%';
   }
   if(el('#ciNext'))el('#ciNext').textContent=next?('再获 '+(next.min-exp)+' 成长值升级「'+next.name+'」'):'已达最高等级';
-  if(el('#ciStreak')){var s=parseInt(localStorage.getItem(streakKey())||'0',10)||0;el('#ciStreak').textContent='连续 '+s+' 天';}
+  /* 只有昨天或今天签过到，连续天数才算数，断签从 0 显示 */
+  var today=todayStr(),yest=yesterdayStr(),last=EXP.last_checkin;
+  var liveStreak=(last===today||last===yest)?(EXP.streak||0):0;
+  if(el('#ciStreak'))el('#ciStreak').textContent='连续 '+liveStreak+' 天';
   var btn=el('#ciBtn');
   if(btn){
-    var done=localStorage.getItem('cm_sign_'+todayStr()+'_'+(me?me.id:'guest'))==='1';
+    var done=!!me&&last===today;
+    if(btn.dataset.busy==='1')return;
     btn.textContent=done?'今日已签到 ✓':'签到领 +10 成长值';
     btn.classList.toggle('done',done);
   }
 }
+/* 拉取云端积分；旧版只存在本机的成长值在首次登录时一次性并入云端，避免数字回落 */
+function loadPoints(){
+  if(!me){
+    EXP={uid:null,points:0,streak:0,last_checkin:null};
+    renderCheckin();return Promise.resolve();
+  }
+  var uid=me.id;
+  if(EXP.uid!==uid){
+    EXP={uid:uid,points:parseInt(localStorage.getItem(expCacheKey(uid))||'0',10)||0,
+         streak:parseInt(localStorage.getItem(streakCacheKey(uid))||'0',10)||0,
+         last_checkin:localStorage.getItem('cm_last_'+uid)||null};
+  }
+  renderCheckin();
+  if(!sb)return Promise.resolve();
+  var localOld=parseInt(localStorage.getItem(expCacheKey(uid))||'0',10)||0;
+  return sb.from('user_points').select('points,streak,last_checkin').eq('user_id',uid).maybeSingle().then(function(r){
+    if(!me||me.id!==uid)return;
+    if(!r||r.error)return; /* 网络失败先保留本机缓存 */
+    var row=r.data||null;
+    var pts=row?(parseInt(row.points,10)||0):0,str=row?(parseInt(row.streak,10)||0):0,last=row?row.last_checkin:null;
+    var migKey='cm_exp_migrated_'+uid;
+    var migrated=false;try{migrated=localStorage.getItem(migKey)==='1';}catch(e){}
+    if(!migrated&&localOld>pts){
+      var delta=Math.min(localOld-pts,5000);
+      var nowIso=new Date().toISOString();
+      return sb.from('user_points').upsert({user_id:uid,points:pts+delta,streak:str,last_checkin:last,updated_at:nowIso},{onConflict:'user_id'}).then(function(r2){
+        if(me&&me.id===uid){
+          if(r2&&r2.error){expSet(pts,str,last);}
+          else{try{localStorage.setItem(migKey,'1');}catch(e){} expSet(pts+delta,str,last);}
+        }
+      });
+    }
+    expSet(pts,str,last);
+  }).catch(function(){});
+}
+function addExp(n){
+  if(!me||!n)return;
+  var uid=me.id;
+  if(EXP.uid!==uid){EXP.uid=uid;EXP.points=parseInt(localStorage.getItem(expCacheKey(uid))||'0',10)||0;}
+  EXP.points=Math.max(0,(EXP.points||0)+n);expCacheWrite();renderCheckin();
+  if(!sb)return;
+  sb.from('user_points').select('points,streak,last_checkin').eq('user_id',uid).maybeSingle().then(function(r){
+    if(r&&r.error)return;
+    var row=r&&r.data;
+    var base=row?(parseInt(row.points,10)||0):0,str=row?(rateInt(row.streak)):0,last=row?row.last_checkin:null;
+    var nextPts=Math.max(0,base+n);
+    return sb.from('user_points').upsert({user_id:uid,points:nextPts,streak:str,last_checkin:last,updated_at:new Date().toISOString()},{onConflict:'user_id'}).then(function(r2){
+      if(r2&&r2.error)return;
+      if(me&&me.id===uid&&EXP.last_checkin===last)expSet(nextPts,str,last);
+    });
+  }).catch(function(){});
+}
+function rateInt(v){return parseInt(v,10)||0;}
 function doCheckin(){
   if(!me){toast('请先登录再签到','warning');openLogin();return;}
-  var k='cm_sign_'+todayStr()+'_'+me.id;
-  if(localStorage.getItem(k)==='1'){toast('今天已经签到过啦','warning');return;}
-  localStorage.setItem(k,'1');
-  var sk=streakKey(),s=parseInt(localStorage.getItem(sk)||'0',10)||0;
-  localStorage.setItem(sk,s+1);
-  addExp(10);
-  toast('签到成功，+10 成长值','success');
+  var uid=me.id,btn=$('#ciBtn');
+  if(btn&&btn.dataset.busy==='1')return;
+  var today=todayStr(),yest=yesterdayStr();
+  if(EXP.last_checkin===today){toast('今天已经签到过啦','warning');return;}
+  if(!sb){toast('服务不可用，请刷新重试','error');return;}
+  if(btn){btn.dataset.busy='1';btn.disabled=true;btn.textContent='签到中…';}
+  var reset=function(){if(btn){btn.dataset.busy='';btn.disabled=false;}renderCheckin();};
+  /* 先读云端最新状态：换设备也能看到今天已签到，不会重复加 */
+  sb.from('user_points').select('points,streak,last_checkin').eq('user_id',uid).maybeSingle().then(function(r){
+    if(r&&r.error){reset();toast('签到失败：'+friendly(r.error),'error');return;}
+    var row=r&&r.data;
+    if(row&&row.last_checkin===today){
+      reset();expSet(row.points,row.streak,row.last_checkin);
+      toast('今天已经签到过啦','warning');return;
+    }
+    var curPts=row?(parseInt(row.points,10)||0):0;
+    var newStreak=(row&&row.last_checkin===yest)?((parseInt(row.streak,10)||0)+1):1;
+    var earned=10,newPts=curPts+earned;
+    return sb.from('checkins').insert([{user_id:uid,checkin_date:today,points_earned:earned,streak:newStreak}]).then(function(ins){
+      if(ins&&ins.error){
+        if(ins.error.code==='23505'||/duplicate key|unique/i.test(ins.error.message||'')){
+          reset();loadPoints();toast('今天已经签到过啦','warning');return;
+        }
+        reset();toast('签到失败：'+friendly(ins.error),'error');return;
+      }
+      return sb.from('user_points').upsert({user_id:uid,points:newPts,streak:newStreak,last_checkin:today,updated_at:new Date().toISOString()},{onConflict:'user_id'}).then(function(up){
+        reset();
+        if(up&&up.error){toast('签到失败：'+friendly(up.error),'error');return;}
+        expSet(newPts,newStreak,today);
+        toast('签到成功，+'+earned+' 成长值','success');
+      });
+    });
+  }).catch(function(e){reset();toast('签到失败：'+friendly(e),'error');});
 }
 function bindCheckin(){
   var btn=$('#ciBtn');if(btn)btn.addEventListener('click',doCheckin);
