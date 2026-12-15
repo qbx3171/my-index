@@ -298,6 +298,9 @@ const DATA_MASTERS = [
   // Luminar Neo 教程（2026-12-14 新增，排期第 35 行）：长中文正文传输易损坏，母本兜底
   { table: "tutorials", id: "58c3883e-6abc-4914-b63a-748a4f1e851c", field: "content", file: "content-master-58c3883e.txt" },
   { table: "tutorials", id: "58c3883e-6abc-4914-b63a-748a4f1e851c", field: "summary", file: "summary-master-58c3883e.txt" },
+  // Everything 教程（2026-12-15 新增，排期第 34 行）：长中文正文传输易损坏，母本兜底
+  { table: "tutorials", id: "6fbb5d6c-463c-4d88-8dbd-0122988215d1", field: "content", file: "content-master-6fbb5d6c.txt" },
+  { table: "tutorials", id: "6fbb5d6c-463c-4d88-8dbd-0122988215d1", field: "summary", file: "summary-master-6fbb5d6c.txt" },
 ];
 const coveredByMaster = new Set();
 for (const m of DATA_MASTERS) {
@@ -796,11 +799,18 @@ try {
   console.warn(`⚠ 首页侧栏静态导航未更新：${e.message}`);
 }
 
-await writeFile(join(ROOT, "sitemap.xml"), renderSitemapXml(softs, tutorials, aiSection.urls), "utf8");
+// 社区首页（手工维护的 indexable 页）补入 sitemap，lastmod 取文件修改日期
+let communityLastmod = new Date().toISOString().slice(0, 10);
+try {
+  const st = await import("node:fs").then((m) => m.statSync(join(ROOT, "community.html")));
+  communityLastmod = new Date(st.mtime).toISOString().slice(0, 10);
+} catch (e) { /* 文件不存在时用生成日 */ }
+const sitemapExtras = [...aiSection.urls, { loc: "https://www.lezhesoft.cn/community.html", lastmod: communityLastmod }];
+await writeFile(join(ROOT, "sitemap.xml"), renderSitemapXml(softs, tutorials, sitemapExtras), "utf8");
 const sm = renderSitemapHtml(softs, tutorials, aiSection);
 await writeFile(join(ROOT, "sitemap.html"), sm.html, "utf8");
 console.log(
-  `sitemap.xml + sitemap.html 完成（共 ${softs.length + tutorials.length + cats.length + 1 + aiSection.urls.length} 个 URL，含 AI 板块 ${aiSection.urls.length}）`
+  `sitemap.xml + sitemap.html 完成（共 ${softs.length + tutorials.length + cats.length + 1 + aiSection.urls.length + 1} 个 URL，含 AI 板块 ${aiSection.urls.length}）`
 );
 
 // ── 首屏静态快照 data/software.json ─────────────────────────────────────────────

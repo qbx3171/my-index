@@ -50,7 +50,7 @@
 | 31 | 2026-12-10 | 四 | C盘清理别乱删，先看这几个 | 避坑 | 净盘CleanPilot - C盘清理工具 | 净盘CleanPilot使用教程：C盘缓存清理与误删避坑 | 待写 |
 | 32 | 2026-12-11 | 五 | Mac窗口乱？我靠它一秒排好 | 人设 | Moom 软件窗口管理 | Moom使用教程：Mac窗口管理与自定义布局快捷键 | 待写 |
 | 33 | 2026-12-12 | 六 | Mac上跑安卓，我试了这几款 | 合集 | MuMuPlayer Pro 网易MuMu安卓模拟器 | MuMuPlayer Pro使用教程：Mac上安卓模拟器的安装与多开 | 待写 |
-| 34 | 2026-12-13 | 日 | 文件找不到？秒搜靠它 | 痛点 | Everything | Everything使用教程：文件名秒搜与搜索语法入门 | 待写 |
+| 34 | 2026-12-13 | 日 | 文件找不到？秒搜靠它 | 痛点 | Everything | Everything使用教程：文件名秒搜与搜索语法入门 | 已写 2026-12-15 · 6fbb5d6c（补跑：12-13 排期） |
 | 35 | 2026-12-14 | 一 | AI修图实测：Luminar Neo | AI实测 | Luminar Neo AI照片编辑 绿色便携版 | Luminar Neo使用教程：AI照片编辑的常用调整流程 | 已写 2026-12-14 · 58c3883e |
 
 ## 三、7 天方向轮换模板（表用尽时按此续排）
@@ -72,7 +72,7 @@
 | 修图/图像 | GIMP ✓ · Photon Studio ✓ · Eagle ✓ · Capture One ✓ · CorelDRAW ✓ · Figma EX ✗ · Sketch ✗ · Adobe Illustrator ✓ · Adobe Photoshop ✓（入门）· 2345看图王 ✓ |
 | 办公 | WPS ✓ · 微软Office 2021 ✗ · XMind ✓ · PDF-XChange Editor ✓ · 微软Office 2024 ✗ |
 | 媒体/剪辑 | DaVinci Resolve ✗ · 万兴优转 ✗ · Wondershare Filmora ✗ · Permute 4（Mac）✗ · PotPlayer ✓ · Topaz Video AI ✗ |
-| 实用/清理 | Everything ✗ · Geek Uninstaller ✓ · Driver Booster ✓ · PDF-XChange ✓ · Total Uninstall ✓ · CleanMyMac ✓ · AdGuard ✓ · AnyDesk ✓ · 傲梅轻松备份 ✓ |
+| 实用/清理 | Everything ✓ · Geek Uninstaller ✓ · Driver Booster ✓ · PDF-XChange ✓ · Total Uninstall ✓ · CleanMyMac ✓ · AdGuard ✓ · AnyDesk ✓ · 傲梅轻松备份 ✓ |
 | 压缩 | Keka ✓ · Bandizip ✓ · 7-Zip ✗ · WinRAR ✗ |
 | 三维 | Autodesk Maya ✗ · Rhino ✗ · Autodesk CAD ✗ · SketchUp ✗ · 3ds Max ✗ · 中望CAD ✗ |
 | AI/开发 | WorkBuddy ✓ · 豆包电脑版 ✓ · JetBrains PyCharm ✗ |

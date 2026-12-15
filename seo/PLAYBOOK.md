@@ -464,3 +464,11 @@ host-resolver。原因：本机开着系统代理，Chrome 会把 `www.lezhesoft
 node seo/audit.mjs                       # 护栏：rev wiring、快照 build 等
 # 真实链路（无需登录）：打开 admin → DB.tut(true) 应返回 0 条含 FFFD
 ```
+
+## 2026-12-15 巡检修复记录
+
+- `community-new.html` 预览弹窗内 `<h1 id="cpPreTitle">` 改为 `<h2>`（audit BLOCKER「H1 数量=2」），`assets/community.css` 补 `.cp-preview h2` 同款字号选择器。
+- `community.html` meta description 77→102 字（qa 短描述 1→0），补 og:title/og:description/og:type/og:url/og:image（audit WARN「缺 og:image」消除）。
+- `seo/generate.mjs` 把手工维护的 indexable 页 `community.html` 补进 sitemap.xml（lastmod 取文件 mtime），optimize P1「1 个可索引页不在 sitemap」→ 0，sitemap 245→246 URL。
+- `community.html` 补 CollectionPage JSON-LD（optimize P2「1 页缺结构化数据」→ 0）。
+- 剩余 P3：index.html 友链装饰图标 `alt=""` 5 张，按「用户明确禁改项」保留不动。
