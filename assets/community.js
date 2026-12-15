@@ -35,6 +35,9 @@ function toast(msg,type){var t=$('#cmToast');t.textContent=msg;t.className='cm-t
 /* 代理对 .single() 支持不一致（有时返回数组），统一安全取首行 */
 function pickOne(res){var d=res&&res.data;if(Array.isArray(d))return d[0]||null;return d||null;}
 function rows(res){var d=res&&res.data;return Array.isArray(d)?d:[];}
+/* 讨论帖 id 是 bigint，问答/公告是 uuid；混查会让 PostgREST 报 400，先按格式分流 */
+function isUuid(v){return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v||''));}
+function isBigint(v){return /^\d+$/.test(String(v||''));}
 
 /* ---------- 传输治愈：代理偶发把多字节汉字截断成 U+FFFD（显示成方块） ----------
    检测到替换符时才追加并发请求，按 id 逐字段挑「乱码更少」的版本；正常情况零额外开销。 */
@@ -567,8 +570,10 @@ function openPost(id,fromUrl){
   if(isQ){openDetail(id,fromUrl);return true;}
   var isD=(DS.discussions||[]).some(function(x){return String(x.id)===sid;});
   if(isD){openDiscuss(id);return true;}
-  /* 缓存里没有（比如刚发布还没刷新）：先按讨论查一次，查不到再走问答详情 */
+  /* 缓存里没有（比如刚发布还没刷新）：按 id 格式分流再查，避免把 uuid 塞进 bigint 列触发 400 */
   if(sb){
+    if(isUuid(sid)){openDetail(id,fromUrl);return true;}   // 问答是 uuid，直接走问答详情
+    if(!isBigint(sid)){openDetail(id,fromUrl);return true;} // 非数字也按问答处理，别查 bigint 列
     sb.from('software_discussions').select('*').eq('id',id).then(function(r){
       var row=r&&r.data&&r.data[0];
       if(row&&!r.error){
@@ -993,7 +998,9 @@ function replyItem(r,depth,parent){
           '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10.5v9"/><path d="M7 19.5h9.1a2.2 2.2 0 0 0 2.15-1.75l1.3-6.1A2.2 2.2 0 0 0 17.4 8.9H13V6.2a2.2 2.2 0 0 0-2.2-2.2l-3.8 6.5"/></svg>'+
           '<span>'+((displayCount(r.id)>0)?displayCount(r.id):'')+'</span>'+
         '</button>'+
-        ((me&&r.user_id&&String(r.user_id)===String(me.id))?'':(isReported('reply',r.id)
+        ((me&&r.user_id&&String(r.user_id)===String(me.id))
+          ?'<button type="button" class="cm-reply-del" data-rdel="'+escAttr(r.id)+'">删除</button>'
+          :(isReported('reply',r.id)
           ?'<button type="button" class="cm-reply-report" disabled>已举报</button>'
           :'<button type="button" class="cm-reply-report" data-rreport="'+escAttr(r.id)+'">举报</button>'))+
       '</div>'+
@@ -1059,6 +1066,13 @@ function renderReplies(postId){
       var rid=btn.getAttribute('data-rreport');
       var r=all.filter(function(x){return String(x.id)===String(rid);})[0];
       openReport('reply',rid,r?r.user_id:null);
+    });
+  });
+  $$('[data-rdel]',box).forEach(function(btn){
+    btn.addEventListener('click',function(e){
+      e.preventDefault();e.stopPropagation();
+      var rid=btn.getAttribute('data-rdel');
+      deleteContent('reply',rid,function(){renderReplies(postId);loadAll();});
     });
   });
 }
@@ -1220,19 +1234,19 @@ function updateStats(){
 function allItems(){
   var list=[],rc=replyCountMap();
   DS.tutorials.forEach(function(x){list.push({type:'tutorial',id:x.id,title:x.title,summary:x.summary||textOf(x.content||''),cat:x.category||'教程',meta:x.meta,views:x.views||0,likes:x.likes||0,time:x.created_at,cover:x.cover||null,raw:x});});
-  DS.questions.forEach(function(x){list.push({type:'qa',id:x.id,title:x.title,summary:textOf(x.body||''),cat:x.category||'问答',answers:x.answers_count||0,votes:x.votes||0,pinned:x.is_pinned,featured:x.is_featured,time:x.created_at,raw:x});});
+  DS.questions.forEach(function(x){list.push({type:'qa',id:x.id,title:x.title,summary:textOf(x.body||''),cat:x.category||'问答',answers:x.answers_count||0,votes:x.votes||0,pinned:x.is_pinned,featured:x.is_featured,time:x.created_at,uid:x.user_id,raw:x});});
   DS.discussions.forEach(function(x){
     var d=splitDisc(x.content||'');
     var sw=String(x.software_id||''),cat='';
     if(sw.indexOf('community:')===0)cat=sw.slice(10)||'讨论';
     else if(sw&&sw!=='community')cat='软件';
     else cat='讨论';
-    list.push({type:'discuss',id:x.id,title:d.title||'社区讨论',summary:d.text||d.title,cat:cat,likes:x.likes||0,replies:rc[String(x.id)]||0,time:x.created_at,raw:x});
+    list.push({type:'discuss',id:x.id,title:d.title||'社区讨论',summary:d.text||d.title,cat:cat,likes:x.likes||0,replies:rc[String(x.id)]||0,pinned:!!x.is_pinned,time:x.created_at,uid:x.user_id,raw:x});
   });
   DS.software.forEach(function(x){list.push({type:'news',id:x.id,title:x.name,summary:x.description||'',cat:x.category||'软件',downloads:x.downloads||0,views:x.views||0,icon:x.icon_url||null,time:x.created_at,raw:x});});
   (DS.announcements||[]).forEach(function(x){list.push({type:'notice',id:x.id,title:cleanTitle(x.title)||'社区公告',summary:textOf(x.content||''),cat:'公告',pinned:!!x.pinned,time:x.created_at,raw:x});});
   list.sort(function(a,b){
-    var ap=((a.type==='notice'||a.type==='qa')&&a.pinned)?1:0,bp=((b.type==='notice'||b.type==='qa')&&b.pinned)?1:0;
+    var ap=((a.type==='notice'||a.type==='qa'||a.type==='discuss')&&a.pinned)?1:0,bp=((b.type==='notice'||b.type==='qa'||b.type==='discuss')&&b.pinned)?1:0;
     if(ap!==bp)return bp-ap;
     return new Date(b.time||0)-new Date(a.time||0);
   });
@@ -1283,7 +1297,7 @@ function feedCard(it){
   if(it.type==='qa'){
     if(it.pinned)badges+='<span class="cm-badge pin">📌 置顶</span>';
     if(it.featured)badges+='<span class="cm-badge feature">⭐ 精华</span>';
-  }else if(it.type==='notice'&&it.pinned){
+  }else if((it.type==='notice'||it.type==='discuss')&&it.pinned){
     badges+='<span class="cm-badge pin">📌 置顶</span>';
   }
   var cover='';
@@ -1307,6 +1321,7 @@ function feedCard(it){
       '<span class="cm-kind '+it.type+'">'+kindLabel(it.type)+'</span>'+
       (badges?'<span>'+badges+'</span>':'')+
       '<span class="cm-card-cat">'+esc(it.cat)+'</span>'+
+      ((me&&it.uid&&String(it.uid)===String(me.id)&&(it.type==='qa'||it.type==='discuss'))?'<button type="button" class="cm-card-del" data-carddel="'+escAttr(it.id)+'" data-cardtype="'+it.type+'" title="删除"><i class="fas fa-trash"></i></button>':'')+
     '</div>'+
     cover+
     '<div class="cm-card-title">'+esc(it.title)+'</div>'+
@@ -1328,7 +1343,7 @@ function renderFeed(keep){
   if(keyword){var k=keyword.toLowerCase();list=list.filter(function(x){return (x.title+' '+x.summary).toLowerCase().indexOf(k)>=0;});}
   if(curSort==='hot'&&list.length>1){
     list.sort(function(a,b){
-      var ap=((a.type==='notice'||a.type==='qa')&&a.pinned)?1:0,bp=((b.type==='notice'||b.type==='qa')&&b.pinned)?1:0;
+      var ap=((a.type==='notice'||a.type==='qa'||a.type==='discuss')&&a.pinned)?1:0,bp=((b.type==='notice'||b.type==='qa'||b.type==='discuss')&&b.pinned)?1:0;
       if(ap!==bp)return bp-ap;
       return hotScore(b)-hotScore(a)||(new Date(b.time||0)-new Date(a.time||0));
     });
@@ -1363,12 +1378,19 @@ function updateResultInfo(n){
 function bindCards(){
   $$('#cmList .cm-card').forEach(function(card){
     card.addEventListener('click',function(e){
-      if(e.target.closest('[data-vote]'))return;
+      if(e.target.closest('[data-vote]')||e.target.closest('[data-carddel]'))return;
       var type=card.dataset.type,id=card.dataset.id;
       if(type==='qa')openDetail(id);
       else if(type==='notice')openNotice(id);
       else if(type==='discuss')openDiscuss(id);
       else{var href=itemHref({type:type,id:id});if(href)window.open(href,'_blank');}
+    });
+  });
+  $$('#cmList [data-carddel]').forEach(function(btn){
+    btn.addEventListener('click',function(e){
+      e.stopPropagation();
+      var t=btn.dataset.cardtype,id=btn.dataset.carddel;
+      deleteContent(t==='qa'?'question':'post',id,function(){loadAll();});
     });
   });
   $$('#cmList [data-vote]').forEach(function(btn){
@@ -1601,7 +1623,12 @@ function openDetail(id,fromUrl){
   var mk=function(){return sb.from('questions').select('*').eq('id',id);};
   Promise.resolve(mk()).then(function(r){
     var q=pickOne(r);
-    if(r.error||!q){toast('内容加载失败','error');return;}
+    if(r.error||!q){
+      if(fromUrl)setUrlParam('post',null); // 已删除的分享链接：清掉失效参数，回到列表
+      toast('该内容已被删除或不存在','warning');
+      closeDetail(true);
+      return;
+    }
     renderDetail(q,id,false);
     if(deepFfd(q)){
       var keys=Object.keys(q),flip=0;
@@ -1633,7 +1660,7 @@ function renderDetail(q,id,isHeal){
       '<div class="cm-q-title">'+esc(q.title)+'</div>'+
       '<div class="cm-q-meta"><span>👁 '+((parseInt(q.views,10)||0)+1)+' 浏览</span><span>💬 '+(q.answers_count||0)+' 回答</span><span>'+ago(q.created_at)+'</span></div>'+
       '<div class="cm-q-body">'+clean(q.body)+'</div>'+
-      '<div class="cm-q-actions"><button class="btn btn-sm'+(isVoted('q:'+id)?' voted':'')+'" id="cmVoteQ">'+(isVoted('q:'+id)?'👍 已赞':'👍 '+(q.votes||0))+'</button><button class="btn btn-sm btn-primary" id="cmAnswerBtn"><i class="fas fa-pen"></i> 写回答</button><button class="btn btn-sm" id="cmShare"><i class="fas fa-link"></i> 复制链接</button><button class="btn btn-sm" id="cmReportQ">举报</button></div>'+
+      '<div class="cm-q-actions"><button class="btn btn-sm'+(isVoted('q:'+id)?' voted':'')+'" id="cmVoteQ">'+(isVoted('q:'+id)?'👍 已赞':'👍 '+(q.votes||0))+'</button><button class="btn btn-sm btn-primary" id="cmAnswerBtn"><i class="fas fa-pen"></i> 写回答</button><button class="btn btn-sm" id="cmShare"><i class="fas fa-link"></i> 复制链接</button><button class="btn btn-sm" id="cmReportQ">举报</button>'+((me&&q.user_id&&String(q.user_id)===String(me.id))?'<button class="btn btn-sm cm-del" id="cmDelQ"><i class="fas fa-trash"></i> 删除</button>':'')+'</div>'+
       '<h3 class="cm-section-title">💬 全部回答 <span id="ansCount">'+(q.answers_count||0)+'</span></h3>'+
       '<div id="cmAnswers"><div class="cm-skel"></div></div>'+
       '<div class="cm-answer-inline" id="cmAnswerInlineWrap">'+
@@ -1655,6 +1682,9 @@ function renderDetail(q,id,isHeal){
     });
   };
   $('#cmAnswerBtn').onclick=function(){focusAnswerInline();};
+  if($('#cmDelQ'))$('#cmDelQ').onclick=function(){
+    deleteContent('question',id,function(){setUrlParam('post',null);closeDetail(true);loadAll();});
+  };
   bindAnswerInline(id);
   if(ansDraft){var ad=$('#cmAnswerInline');if(ad)ad.innerHTML=ansDraft;}
   if($('#cmShare'))$('#cmShare').onclick=function(){
@@ -1748,9 +1778,10 @@ function loadAnswers(qid){
       var repA=ownA?'':(isReported('answer',a.id)
         ?'<button type="button" class="cm-answer-report" disabled>已举报</button>'
         :'<button type="button" class="cm-answer-report" data-areport="'+escAttr(a.id)+'">举报</button>');
+      var delA=ownA?'<button type="button" class="cm-answer-del" data-adel="'+escAttr(a.id)+'">删除</button>':'';
       return '<div class="cm-answer"><div class="cm-answer-meta"><span>🙋 匿名用户</span><span>'+ago(a.created_at)+'</span></div>'+
         '<div class="cm-answer-body">'+clean(a.body)+'</div>'+
-        '<div class="cm-answer-foot"><button class="cm-vote'+(vd?' voted':'')+'" data-avote="'+escAttr(a.id)+'">'+(vd?'👍 已赞':'👍 '+(a.votes||0))+'</button>'+repA+'</div></div>';
+        '<div class="cm-answer-foot"><button class="cm-vote'+(vd?' voted':'')+'" data-avote="'+escAttr(a.id)+'">'+(vd?'👍 已赞':'👍 '+(a.votes||0))+'</button>'+repA+delA+'</div></div>';
     }).join('');
     $$('[data-areport]',box).forEach(function(btn){
       btn.onclick=function(){
@@ -1770,10 +1801,37 @@ function loadAnswers(qid){
         });
       };
     });
+    $$('[data-adel]',box).forEach(function(btn){
+      btn.onclick=function(){
+        var id=btn.dataset.adel;
+        deleteContent('answer',id,function(){
+          loadAnswers(qid); // 刷新回答列表与问题回答数
+          var ac=$('#ansCount');if(ac)ac.textContent=Math.max(0,(parseInt(ac.textContent,10)||0)-1);
+          loadAll();
+        });
+      };
+    });
   });
 }
 
-/* ---------- 弹窗 ---------- */
+/* ---------- 作者删除自己的内容 ----------
+   p_type: question/answer/post/reply；RPC 内部严格校验 user_id=auth.uid()，只能删自己的。
+   onDone 由调用方传入，删除成功后刷新对应视图。 */
+function deleteContent(p_type,p_id,onDone){
+  if(!requireLogin())return;
+  if(!window.confirm('确定删除吗？删除后无法恢复。'))return;
+  sb.rpc('delete_own_content',{p_type:p_type,p_id:String(p_id)}).then(function(r){
+    if(r.error){
+      var m=(r.error.message||'');
+      if(/只能删除自己的内容|42501/i.test(m))toast('只能删除自己的内容','error');
+      else if(/PGRST202|could not find the function|does not exist/i.test(m))toast('删除功能还没开启（管理员尚未执行建表 SQL）','error');
+      else toast('删除失败：'+friendly(r.error),'error');
+      return;
+    }
+    toast('已删除');
+    if(typeof onDone==='function')onDone();
+  });
+}
 function authMsg(t,ok){var el=$('#cmAuthMsg');if(!el)return;el.textContent=t||'';el.className='cm-auth-msg'+(ok?' ok':'');}
 function setAuthMode(m){
   var mode=m==='register'?'register':'login';

@@ -992,11 +992,9 @@ body{height:100vh;height:100dvh;}
 <div class="nav-item active" data-tab="dashboard"><span class="icon">◈</span><span>仪表盘</span></div>
 <div class="nav-item" data-tab="software"><span class="icon">⊞</span><span>软件管理</span></div>
 <div class="nav-item" data-tab="submissions"><span class="icon">📥</span><span>提交审核</span><span class="nav-badge hidden" id="submissionBadge">0</span></div>
-<div class="nav-item" data-tab="tutorials"><span class="icon">📖</span><span>教程管理</span></div>
 <div class="nav-item" data-tab="drafts"><span class="icon">📝</span><span>草稿箱</span></div>
 <div class="nav-item" data-tab="comments"><span class="icon">💬</span><span>评论管理</span></div>
 <div class="nav-item" data-tab="feedback"><span class="icon">📮</span><span>反馈管理</span><span class="nav-badge hidden" id="feedbackBadge">0</span></div>
-<div class="nav-item" data-tab="qa"><span class="icon">❓</span><span>问答管理</span></div>
 <div class="nav-item" data-tab="community"><span class="icon">🏘</span><span>社区管理</span></div>
 <div class="nav-item" data-tab="categories"><span class="icon">⌗</span><span>分类管理</span></div> <div class="nav-item" data-tab="ai"><span class="icon">🤖</span><span>AI工具集</span></div>
 <div class="nav-item" data-tab="friends"><span class="icon">🔗</span><span>友链管理</span></div>
@@ -1596,7 +1594,8 @@ async announcement(f){if(!supabaseClient)return [];f=f||false;var n=Date.now();i
 async addAnnouncement(o){if(!supabaseClient)throw new Error('客户端未初始化');var r=await this._t(supabaseClient.from('announcements').insert(o).select());if(r.error)throw r.error;this._ann=null;bumpDataRev();return r.data?r.data[0]:null;},
 async updAnnouncement(id,u){if(!supabaseClient)throw new Error('客户端未初始化');var r=await this._t(supabaseClient.from('announcements').update(u).eq('id',id).select());if(r.error)throw r.error;this._ann=null;bumpDataRev();return r.data?r.data[0]:null;},
 async delAnnouncement(id){if(!supabaseClient)throw new Error('客户端未初始化');var r=await this._t(supabaseClient.from('announcements').delete().eq('id',id).select('id'));if(r.error)throw r.error;if(!r.data||r.data.length===0)throw new Error('删除失败或权限不足');this._ann=null;bumpDataRev();},
-async discussion(f){if(!supabaseClient)return [];f=f||false;var n=Date.now();if(!f&&this._disc&&n-this._discT<this._ttl)return this._disc;try{var _df=0;var r=await this._heal(function(){var cols=(_df++%2)?'id,user_id,software_id,parent_id,content,likes,created_at':'created_at,content,id,likes,user_id,software_id,parent_id';return supabaseClient.from('software_discussions').select(cols).order('created_at',{ascending:false});},4);if(r.error)return this._disc||[];this._disc=r.data||[];this._discT=n;return this._disc;}catch(e){return this._disc||[];}},
+async discussion(f){if(!supabaseClient)return [];f=f||false;var n=Date.now();if(!f&&this._disc&&n-this._discT<this._ttl)return this._disc;try{var _df=0;var r=await this._heal(function(){var cols=(_df++%2)?'id,user_id,software_id,parent_id,content,likes,is_pinned,created_at':'created_at,content,id,likes,is_pinned,user_id,software_id,parent_id';return supabaseClient.from('software_discussions').select(cols).order('is_pinned',{ascending:false}).order('created_at',{ascending:false});},4);if(r.error)return this._disc||[];this._disc=r.data||[];this._discT=n;return this._disc;}catch(e){return this._disc||[];}},
+async updDiscussion(id,patch){if(!supabaseClient)throw new Error('客户端未初始化');var r=await this._t(supabaseClient.from('software_discussions').update(patch).eq('id',id).select('id'));if(r.error)throw r.error;this._disc=null;return r.data;},
 async delDiscussion(id){if(!supabaseClient)throw new Error('客户端未初始化');var r=await this._t(supabaseClient.from('software_discussions').delete().eq('id',id).select('id'));if(r.error)throw r.error;if(!r.data||r.data.length===0)throw new Error('删除失败或权限不足');this._disc=null;bumpDataRev();},
 /* ── 社区治理：屏蔽词(moderation_terms) / 处罚(user_penalties) / 违规记录(moderation_logs) ── */
 async terms(f){if(!supabaseClient)return [];f=f||false;var n=Date.now();if(!f&&this._tm&&n-this._tmT<this._ttl)return this._tm;try{var r=await this._t(supabaseClient.from('moderation_terms').select('*').order('kind',{ascending:true}).order('created_at',{ascending:false}));if(r.error){this._tmErr=r.error;return this._tm||[];}this._tmErr=null;this._tm=r.data||[];this._tmT=n;return this._tm;}catch(e){this._tmErr=e;return this._tm||[];}},
@@ -3192,7 +3191,7 @@ setTimeout(function(){var el=document.getElementById(rid);if(el){el.onerror=func
 }else p.textContent=e;
 },
 renderTuts:async function(c){
-if(this._tab!=='tutorials')return;
+if(this._tab!=='tutorials'&&this._tab!=='community')return;
 var self=this;
 var seq=this._seq;
 c.innerHTML='<div class="loading-spinner"><span class="spinner"></span> 加载中...</div>';
@@ -3311,7 +3310,7 @@ if(tg)tg.classList.add('active');
 self._startAuto();
 setTimeout(function(){if(quill&&quill.focus)quill.focus();},300);
 }});});
-c.querySelectorAll('.del-btn').forEach(function(b){b.addEventListener('click',async function(e){e.stopPropagation();var id=this.dataset.id;if(!(await uiConfirm('确定要删除这篇教程吗？',{title:'删除教程',icon:'🗑',danger:true,okText:'删除'})))return;DB.delTut(id).then(function(){DB.addLog('删除教程','ID: '+shortId(id));toast('已删除');DB.tut(true).then(function(d){self._tuts=d;self.renderTuts(document.getElementById('adminMain'));});}).catch(function(e){toast('删除失败: '+(e.message||''),'error');});});});
+c.querySelectorAll('.del-btn').forEach(function(b){b.addEventListener('click',async function(e){e.stopPropagation();var id=this.dataset.id;if(!(await uiConfirm('确定要删除这篇教程吗？',{title:'删除教程',icon:'🗑',danger:true,okText:'删除'})))return;DB.delTut(id).then(function(){DB.addLog('删除教程','ID: '+shortId(id));toast('已删除');DB.tut(true).then(function(d){self._tuts=d;var target=(self._tab==='community'&&self._cmPane)?self._cmPane:document.getElementById('adminMain');self.renderTuts(target);});}).catch(function(e){toast('删除失败: '+(e.message||''),'error');});});});
 c.querySelectorAll('.tutorial-card').forEach(function(card){card.addEventListener('click',function(e){if(e.target.closest('button'))return;var id=this.dataset.id;var t=self._tuts.find(function(x){return x.id===id;});if(t)App.showTutDetail(t);});});
 },
 showTutDetail:function(t){
@@ -3555,10 +3554,12 @@ if(this._tab!=='community')return;
 var self=this;
 if(!c)c=document.getElementById('adminMain');
 var sub=this._cmSub||'notice';
-var h='<h2 class="page-title">🏘 社区管理</h2><p class="page-sub">管理社区公告、用户讨论，以及社区治理规则（屏蔽词 / 禁言封号）。改动即时生效。</p>';
+var h='<h2 class="page-title">🏘 社区管理</h2><p class="page-sub">统一管理社区公告、讨论、问答、教程与治理规则（屏蔽词 / 禁言封号 / 举报）。改动即时生效。</p>';
 h+='<div class="toolbar" style="gap:6px;">'
   +'<button class="btn btn-sm '+(sub==='notice'?'btn-primary':'btn-outline')+'" id="cmSubNotice">📢 社区公告</button>'
   +'<button class="btn btn-sm '+(sub==='disc'?'btn-primary':'btn-outline')+'" id="cmSubDisc">💭 社区讨论</button>'
+  +'<button class="btn btn-sm '+(sub==='qa'?'btn-primary':'btn-outline')+'" id="cmSubQa">❓ 问答管理</button>'
+  +'<button class="btn btn-sm '+(sub==='tutorial'?'btn-primary':'btn-outline')+'" id="cmSubTutorial">📖 教程管理</button>'
   +'<button class="btn btn-sm '+(sub==='terms'?'btn-primary':'btn-outline')+'" id="cmSubTerms">🛡 屏蔽词</button>'
   +'<button class="btn btn-sm '+(sub==='penalty'?'btn-primary':'btn-outline')+'" id="cmSubPenalty">🚫 用户处罚</button>'
   +'<button class="btn btn-sm '+(sub==='reports'?'btn-primary':'btn-outline')+'" id="cmSubReports">🚩 举报队列</button>'
@@ -3571,13 +3572,18 @@ h+='<div id="cmPane"></div>';
 c.innerHTML=h;
 c.querySelector('#cmSubNotice').addEventListener('click',function(){self._cmSub='notice';self.renderCommunity(c);});
 c.querySelector('#cmSubDisc').addEventListener('click',function(){self._cmSub='disc';self.renderCommunity(c);});
+c.querySelector('#cmSubQa').addEventListener('click',function(){self._cmSub='qa';self.renderCommunity(c);});
+c.querySelector('#cmSubTutorial').addEventListener('click',function(){self._cmSub='tutorial';self.renderCommunity(c);});
 c.querySelector('#cmSubTerms').addEventListener('click',function(){self._cmSub='terms';self.renderCommunity(c);});
 c.querySelector('#cmSubPenalty').addEventListener('click',function(){self._cmSub='penalty';self.renderCommunity(c);});
 c.querySelector('#cmSubReports').addEventListener('click',function(){self._cmSub='reports';self.renderCommunity(c);});
 c.querySelector('#cmRlsBtn').addEventListener('click',function(){var b=c.querySelector('#cmRlsBox');b.classList.toggle('hidden');});
 c.querySelector('#cmRlsCopy').addEventListener('click',function(){var t=c.querySelector('#cmRlsSql');t.select();try{document.execCommand('copy');toast('SQL 已复制');}catch(e){toast('请手动复制','warning');}});
 var pane=c.querySelector('#cmPane');
-if(sub==='notice')this.renderCommunityNotices(pane);
+this._cmPane=pane;
+if(sub==='qa')this.renderQA(pane);
+else if(sub==='tutorial')this.renderTuts(pane);
+else if(sub==='notice')this.renderCommunityNotices(pane);
 else if(sub==='disc')this.renderCommunityDisc(pane);
 else if(sub==='terms')this.renderCommunityTerms(pane);
 else if(sub==='reports')this.renderCommunityReports(pane);
@@ -3684,16 +3690,24 @@ DB.discussion(true).then(function(list){
   if(!tops.length)h+='<tr class="empty-row"><td colspan="6">暂无讨论</td></tr>';
   tops.forEach(function(d){
     var m=discMeta(d),n=rc[String(d.id)]||0;
-    h+='<tr><td data-label="标题" class="ann-td-title"><strong>'+escapeHTML(m.title)+'</strong></td>'
+    var pinBadge=d.is_pinned?'<span style="display:inline-block;margin-right:6px;padding:1px 6px;border-radius:5px;background:rgba(255,77,109,.12);color:#e5484d;font-size:.68rem;font-weight:600;">📌 置顶</span>':'';
+    h+='<tr><td data-label="标题" class="ann-td-title">'+pinBadge+'<strong>'+escapeHTML(m.title)+'</strong></td>'
       +'<td data-label="摘要" style="max-width:430px;color:var(--tx2);font-size:.8rem;line-height:1.6;">'+escapeHTML(m.text?truncate(m.text.replace(/\s+/g,' '),100):'（仅标题）')+'</td>'
       +'<td data-label="赞">'+(d.likes||0)+'</td>'
       +'<td data-label="回复">'+(n?'<strong>'+n+'</strong>':'0')+'</td>'
       +'<td data-label="时间" style="font-size:.7rem;">'+(d.created_at?formatDate(d.created_at):'-')+'</td>'
-      +'<td data-label="操作"><div class="actions"><button class="cm-disc-view view-btn" data-id="'+escapeAttr(d.id)+'">查看</button><button class="del-btn cm-disc-del" data-id="'+escapeAttr(d.id)+'">删除</button></div></td></tr>';
+      +'<td data-label="操作"><div class="actions"><button class="edit-btn cm-disc-pin" data-id="'+escapeAttr(d.id)+'" data-pin="'+(d.is_pinned?'1':'0')+'">'+(d.is_pinned?'取消置顶':'置顶')+'</button><button class="cm-disc-view view-btn" data-id="'+escapeAttr(d.id)+'">查看</button><button class="del-btn cm-disc-del" data-id="'+escapeAttr(d.id)+'">删除</button></div></td></tr>';
   });
   h+='</tbody></table></div>';
   pane.innerHTML=h;
   pane.querySelector('#cmDiscRefresh').addEventListener('click',function(){self.renderCommunityDisc(pane);toast('已刷新');});
+  pane.querySelectorAll('.cm-disc-pin').forEach(function(b){b.addEventListener('click',async function(e){
+    e.stopPropagation();var id=this.dataset.id,want=this.dataset.pin!=='1',btn=this;
+    if(btn.disabled)return;btn.disabled=true;
+    try{await DB.updDiscussion(id,{is_pinned:want});DB.addLog(want?'置顶社区讨论':'取消置顶社区讨论','ID: '+shortId(id));
+      toast(want?'已置顶，社区页讨论将排在前面':'已取消置顶');self.renderCommunityDisc(pane);}
+    catch(err){toast('操作失败：'+(err.message||'权限不足，请点「权限修复 SQL」'),'error');btn.disabled=false;}
+  });});
   pane.querySelectorAll('.cm-disc-view').forEach(function(b){b.addEventListener('click',function(){
     var id=this.dataset.id;
     var d=tops.filter(function(x){return String(x.id)===String(id);})[0];
@@ -3907,7 +3921,7 @@ document.body.appendChild(ov);
 ov.querySelectorAll('.ann-x').forEach(function(x){x.addEventListener('click',function(){ov.remove();});});
 ov.addEventListener('click',function(e){if(e.target===ov)ov.remove();});
 var box=ov.querySelector('#modSqlBox');
-fetch('/seo/community-moderation-schema.sql?v=3').then(function(r){return r.text();}).then(function(t){
+fetch('/seo/community-moderation-schema.sql?v=4').then(function(r){return r.text();}).then(function(t){
 box.value=t;
 }).catch(function(){box.value='-- 读取失败，请直接打开仓库里的 seo/community-moderation-schema.sql 复制';});
 ov.querySelector('#modSqlCopy').addEventListener('click',function(){
@@ -4261,7 +4275,7 @@ DB.pf().then(function(plist){
 }).catch(function(){});
 },
 renderQA:function(c){
-if(this._tab!=='qa')return;
+if(this._tab!=='qa'&&this._tab!=='community')return;
 var self=this;
 if(!c)c=document.getElementById('adminMain');
 this._qs=this._qs||[];

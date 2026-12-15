@@ -563,6 +563,8 @@ grant execute on function public.admin_delete_content(text, text) to authenticat
 --   ③ 点赞 / 浏览 / 回答数改走 SECURITY DEFINER 函数或触发器，前端不再直接改统计列
 
 -- 12.1 内容字段保护触发器 ──────────────────────────────────
+-- 讨论帖置顶列（管理员可在后台置顶其他作者的讨论）；必须先于触发器存在
+alter table public.software_discussions add column if not exists is_pinned boolean not null default false;
 create or replace function public.guard_content_fields()
 returns trigger
 language plpgsql
@@ -625,8 +627,9 @@ begin
 
   elsif tg_table_name = 'software_discussions' then
     if tg_op = 'INSERT' then
-      new.likes   := 0;
-      new.user_id := me;
+      new.likes     := 0;
+      new.is_pinned := false;   -- 普通用户不能自己置顶讨论
+      new.user_id   := me;
     else
       if new.likes    is distinct from old.likes
          or new.user_id is distinct from old.user_id
@@ -953,7 +956,78 @@ create policy disc_guard_del on public.software_discussions as restrictive
   for delete to anon, authenticated
   using (exists (select 1 from public.profiles p where p.id = auth.uid() and p.is_admin = true));
 
--- ── 13. 完成 ────────────────────────────────────────────────
+-- ── 13. 作者删除自己的内容（问答 / 回答 / 讨论 / 回复）────────
+-- 用 SECURITY DEFINER 绕过 restrictive RLS，但函数内严格校验 user_id = auth.uid()，
+-- 作者只能删自己的；管理员仍走 admin_delete_content 删任何人的。
+create or replace function public.delete_own_content(p_type text, p_id text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  uid   uuid := auth.uid();
+  owner uuid;
+  n     integer := 0;
+  qid   uuid;
+begin
+  if uid is null then
+    raise exception '请先登录' using errcode = '28000';
+  end if;
+
+  if p_type = 'question' then
+    select user_id into owner from public.questions where id::text = p_id;
+    if owner is null then raise exception '内容不存在或已删除' using errcode = 'P0002'; end if;
+    if owner <> uid then raise exception '只能删除自己的内容' using errcode = '42501'; end if;
+    delete from public.answer_votes where answer_id in (select id from public.answers where question_id::text = p_id);
+    delete from public.answers where question_id::text = p_id;
+    delete from public.question_votes where question_id::text = p_id;
+    delete from public.questions where id::text = p_id;
+    get diagnostics n = row_count;
+
+  elsif p_type = 'answer' then
+    select user_id, question_id into owner, qid from public.answers where id::text = p_id;
+    if owner is null then raise exception '内容不存在或已删除' using errcode = 'P0002'; end if;
+    if owner <> uid then raise exception '只能删除自己的内容' using errcode = '42501'; end if;
+    delete from public.answer_votes where answer_id::text = p_id;
+    delete from public.answers where id::text = p_id;
+    get diagnostics n = row_count;
+    if qid is not null then
+      update public.questions q set answers_count = (select count(*) from public.answers a where a.question_id = q.id) where q.id = qid;
+    end if;
+
+  elsif p_type in ('post','reply') then
+    select user_id into owner from public.software_discussions where id::text = p_id;
+    if owner is null then raise exception '内容不存在或已删除' using errcode = 'P0002'; end if;
+    if owner <> uid then raise exception '只能删除自己的内容' using errcode = '42501'; end if;
+    -- 删讨论/回复时连同其子回复一起删（作者只能删自己的根帖；子回复里别人的由各自作者删）
+    with recursive tree as (
+      select id from public.software_discussions where id::text = p_id
+      union all
+      select d.id from public.software_discussions d join tree t on d.parent_id = t.id
+    )
+    delete from public.discussion_likes where discussion_id in (select id from tree);
+    with recursive tree2 as (
+      select id from public.software_discussions where id::text = p_id
+      union all
+      select d.id from public.software_discussions d join tree2 t on d.parent_id = t.id
+    )
+    delete from public.software_discussions where id in (select id from tree2);
+    get diagnostics n = row_count;
+
+  else
+    raise exception '不支持的内容类型' using errcode = 'P0001';
+  end if;
+
+  return jsonb_build_object('status', 'ok', 'deleted', n);
+end;
+$$;
+revoke all on function public.delete_own_content(text, text) from public;
+grant execute on function public.delete_own_content(text, text) to authenticated;
+
+-- 管理员置顶讨论帖：后台用管理员身份 PATCH is_pinned，不受 restrictive RLS 限制（触发器对管理员放行）。
+
+-- ── 15. 完成 ────────────────────────────────────────────────
 -- 验证：select count(*), kind from public.moderation_terms group by kind;
 --       select count(*) from public.content_reports;
---       select proname from pg_proc where proname in ('vote_question','vote_answer','bump_question_view');
+--       select proname from pg_proc where proname in ('vote_question','vote_answer','bump_question_view','delete_own_content');

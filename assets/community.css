@@ -844,6 +844,15 @@ body.cp-page{background:var(--bg)}
 .cm-answer-report{background:none;border:0;padding:0;color:var(--muted);font-size:.78rem;font-family:inherit;cursor:pointer;transition:.15s}
 .cm-answer-report:hover{color:#e5484d}
 .cm-answer-report[disabled]{opacity:.55;cursor:default;color:var(--muted)}
+/* 作者删除自己内容的按钮（讨论/回答/评论/详情），统一低调红色，仅作者可见 */
+.cm-card-del{margin-left:auto;background:none;border:0;padding:4px 7px;color:var(--muted);font-size:.8rem;cursor:pointer;transition:.15s;border-radius:6px}
+.cm-card-del:hover{color:#fff;background:#e5484d}
+.cm-answer-del{background:none;border:0;padding:0;color:var(--muted);font-size:.78rem;font-family:inherit;cursor:pointer;transition:.15s}
+.cm-answer-del:hover{color:#e5484d}
+.cm-reply-ops .cm-reply-del{color:inherit;font-size:.75rem}
+.cm-reply-ops .cm-reply-del:hover{color:#e5484d}
+.cm-q-actions .cm-del{color:var(--muted)}
+.cm-q-actions .cm-del:hover{color:#fff;background:#e5484d;border-color:#e5484d}
 .cm-report-box{max-width:450px}
 .cm-report-lead{font-size:.82rem;line-height:1.7;color:var(--muted);margin:-8px 0 16px}
 .cm-report-reasons{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
