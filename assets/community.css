@@ -831,3 +831,45 @@ body.cp-page{background:var(--bg)}
   .cm-pen-banner{top:8px;left:8px;right:8px;transform:none;max-width:none;font-size:.76rem;padding:9px 12px;gap:6px}
   @keyframes cmPenIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
 }
+
+/* ───────── 用户举报 ───────── */
+.cm-act svg{width:14px;height:14px;flex:0 0 auto;opacity:.72}
+.cm-act[disabled]{opacity:.5;cursor:default}
+.cm-act[disabled]:hover{background:none;color:color-mix(in srgb,var(--text) 52%,transparent)}
+.cm-act[hidden]{display:none}
+.cm-reply-ops .cm-reply-report{color:inherit;font-size:.75rem}
+.cm-reply-ops .cm-reply-report:hover{color:#e5484d}
+.cm-reply-ops .cm-reply-report[disabled]{opacity:.55;cursor:default;color:inherit}
+.cm-answer-foot{display:flex;align-items:center;gap:12px}
+.cm-answer-report{background:none;border:0;padding:0;color:var(--muted);font-size:.78rem;font-family:inherit;cursor:pointer;transition:.15s}
+.cm-answer-report:hover{color:#e5484d}
+.cm-answer-report[disabled]{opacity:.55;cursor:default;color:var(--muted)}
+.cm-report-box{max-width:450px}
+.cm-report-lead{font-size:.82rem;line-height:1.7;color:var(--muted);margin:-8px 0 16px}
+.cm-report-reasons{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.cm-report-reason{
+  height:42px;border-radius:10px;border:1px solid var(--line);
+  background:var(--panel-2);color:color-mix(in srgb,var(--text) 82%,transparent);
+  font-size:.86rem;font-family:inherit;cursor:pointer;
+  transition:border-color .15s,color .15s,background .15s,box-shadow .15s;
+}
+.cm-report-reason:hover{border-color:color-mix(in srgb,var(--primary) 45%,var(--line));color:var(--primary)}
+.cm-report-reason.on{
+  border-color:var(--primary);color:var(--primary);font-weight:600;
+  background:color-mix(in srgb,var(--primary) 8%,var(--panel));
+  box-shadow:0 0 0 3px rgba(0,119,255,.1);
+}
+.cm-report-reason:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.cm-field textarea{
+  width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;
+  background:var(--panel-2);color:var(--text);outline:none;font-size:.88rem;
+  font-family:inherit;line-height:1.65;resize:vertical;min-height:82px;transition:.15s;
+}
+.cm-field textarea:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(0,119,255,.12)}
+.cm-field textarea::placeholder{color:color-mix(in srgb,var(--muted) 80%,transparent)}
+.cm-report-count{text-align:right;font-size:.7rem;color:var(--muted);margin-top:5px;font-variant-numeric:tabular-nums}
+.cm-report-box .cm-modal-foot{margin-top:16px}
+@media (max-width:480px){
+  .cm-report-reasons{gap:8px}
+  .cm-report-reason{height:40px;font-size:.82rem}
+}

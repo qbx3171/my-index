@@ -18,13 +18,13 @@
 <meta property="og:image:height" content="630">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230077ff'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-size='40' font-family='Arial,sans-serif' font-weight='700' fill='white'%3E%E4%B9%90%3C/text%3E%3C/svg%3E">
 <script>if(location.protocol==="http:"&&/(^|\.)lezhesoft\.cn$/.test(location.hostname))location.replace("https://"+location.host+location.pathname+location.search+location.hash);</script>
-<link rel="stylesheet" href="/assets/community.css?v=20261214o">
+<link rel="stylesheet" href="/assets/community.css?v=20261215a">
 <script>
 /* Font Awesome 多 CDN 备份加载（与首页一致） */
 (function(){var urls=['https://cdn.bootcdn.net/ajax/libs/font-awesome/6.5.0/css/all.min.css','https://registry.npmmirror.com/@fortawesome/fontawesome-free/6.5.0/files/css/all.min.css','https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.0/css/all.min.css','https://unpkg.com/@fortawesome/fontawesome-free@6.5.0/css/all.min.css'];var i=0;function load(){if(i>=urls.length)return;var l=document.createElement('link');l.rel='stylesheet';l.href=urls[i++];l.onload=function(){};l.onerror=load;document.head.appendChild(l);}load();})();
 </script>
 <script src="/supabase.umd.js" defer></script>
-<script src="/assets/community.js?v=20261214o" defer></script>
+<script src="/assets/community.js?v=20261215a" defer></script>
 </head>
 <body>
 
@@ -188,6 +188,7 @@
           <button type="button" class="cm-act" id="cmActComment"><i class="fas fa-comment-dots"></i> <b id="cmActCmt">0</b> 条评论</button>
           <button type="button" class="cm-act" id="cmActShare"><i class="fas fa-share"></i> 分享</button>
           <button type="button" class="cm-act" id="cmActFav"><i class="far fa-star"></i> 收藏</button>
+          <button type="button" class="cm-act cm-act-report" id="cmActReport" title="举报这条讨论"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 21V4"/><path d="M5.5 4.8c4.2-2.7 8.8 2.7 13 0v8.4c-4.2 2.7-8.8-2.7-13 0"/></svg> <span id="cmActReportTxt">举报</span></button>
         </div>
         <div class="cm-reply-head" id="cmReplyHead">
           <h4 class="cm-reply-head-title"><b id="cmReplyCount">0</b> 条评论</h4>
@@ -244,6 +245,26 @@
   <img alt="图片预览">
 </div>
 <input type="file" id="cmImgPick" accept="image/*" multiple hidden>
+
+<!-- 举报弹窗 -->
+<div class="cm-modal" id="cmReportModal">
+  <div class="cm-modal-box cm-report-box">
+    <div class="cm-modal-head"><h3>举报内容</h3><button class="cm-close" id="cmReportClose" aria-label="关闭">×</button></div>
+    <p class="cm-report-lead">选择举报原因，站长会尽快核查处理。请勿恶意举报。</p>
+    <div class="cm-report-reasons" id="cmReportReasons" role="radiogroup" aria-label="举报原因">
+      <button type="button" class="cm-report-reason" data-reason="dirty" role="radio" aria-checked="false">脏话辱骂</button>
+      <button type="button" class="cm-report-reason" data-reason="ads" role="radio" aria-checked="false">广告引流</button>
+      <button type="button" class="cm-report-reason" data-reason="spam" role="radio" aria-checked="false">垃圾灌水</button>
+      <button type="button" class="cm-report-reason" data-reason="other" role="radio" aria-checked="false">其他</button>
+    </div>
+    <div class="cm-field">
+      <label for="cmReportDetail">补充说明（选填）</label>
+      <textarea id="cmReportDetail" rows="3" maxlength="200" placeholder="具体哪里有问题？例如：在评论里留联系方式拉人…"></textarea>
+      <div class="cm-report-count"><span id="cmReportCount">0</span>/200</div>
+    </div>
+    <div class="cm-modal-foot"><button type="button" class="btn" id="cmReportCancel">取消</button><button type="button" class="btn btn-primary" id="cmReportSubmit" disabled>提交举报</button></div>
+  </div>
+</div>
 
 <!-- 登录 / 注册弹窗 -->
 <div class="cm-modal" id="cmLoginModal">

@@ -346,6 +346,72 @@ function loadPenalty(){
   }).catch(function(){});
 }
 
+/* ---------- 用户举报 ---------- */
+var reportCtx=null,reportReason='';
+function reportedList(){try{var a=JSON.parse(localStorage.getItem('cm_reported')||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
+function isReported(type,id){return reportedList().indexOf(String(type)+':'+String(id))>=0;}
+function markReported(type,id){
+  var k=String(type)+':'+String(id),a=reportedList();
+  if(a.indexOf(k)<0)a.push(k);
+  try{localStorage.setItem('cm_reported',JSON.stringify(a.slice(-300)));}catch(e){}
+}
+function paintReportReason(){
+  $$('#cmReportReasons .cm-report-reason').forEach(function(b){
+    var on=b.dataset.reason===reportReason;
+    b.classList.toggle('on',on);b.setAttribute('aria-checked',on?'true':'false');
+  });
+  var sub=$('#cmReportSubmit');if(sub)sub.disabled=!reportReason;
+}
+function openReport(type,id,author){
+  if(!requireLogin())return;
+  if(author&&me&&String(author)===String(me.id)){toast('不能举报自己的内容','warning');return;}
+  if(isReported(type,id)){toast('你已经举报过这条内容了，站长会尽快处理','warning');return;}
+  reportCtx={type:type,id:String(id)};
+  reportReason='';
+  var d=$('#cmReportDetail');if(d)d.value='';
+  var c=$('#cmReportCount');if(c)c.textContent='0';
+  paintReportReason();
+  openModal('#cmReportModal');
+}
+function closeReport(){closeModal('#cmReportModal');reportCtx=null;}
+function refreshReportedUI(type,id){
+  if(curDiscussId!=null){
+    var p=(DS.discussions||[]).filter(function(d){return String(d.id)===String(curDiscussId);})[0];
+    if(p)fillDiscuss(p);
+    renderReplies(String(curDiscussId));
+  }
+  if(typeof cache!=='undefined'&&cache.qid!=null&&$('#cmDetail')&&!$('#cmDetail').classList.contains('hidden')){
+    if(type==='question'&&cache.q)renderDetail(cache.q,cache.qid,true);
+    else loadAnswers(cache.qid);
+  }
+}
+function submitReport(){
+  if(!reportCtx||!reportReason)return;
+  var btn=$('#cmReportSubmit');if(!btn||btn.disabled)return;
+  var ctx={type:reportCtx.type,id:reportCtx.id},reason=reportReason;
+  var detail=($('#cmReportDetail')&&$('#cmReportDetail').value||'').trim();
+  var old=btn.textContent;btn.disabled=true;btn.textContent='提交中…';
+  var done=function(){btn.disabled=false;btn.textContent=old;};
+  sb.rpc('submit_report',{p_type:ctx.type,p_target:ctx.id,p_reason:reason,p_detail:detail||null}).then(function(r){
+    done();
+    if(r&&r.error){
+      var err=r.error,m=String(err.message||'');
+      if(isMissingRpc(err)||/could not find the function/i.test(m)){
+        toast('举报功能还没开启（管理员尚未执行建表 SQL），请稍后再试','warning');return;
+      }
+      if(/not authenticated|请先登录/i.test(m)){closeReport();openLogin();return;}
+      if(/已经举报|duplicate/i.test(m)){markReported(ctx.type,ctx.id);closeReport();toast('你已经举报过这条内容了，站长会尽快处理','warning');return;}
+      toast('举报失败：'+friendly(err),'error');return;
+    }
+    var st=(r&&r.data&&r.data.status)||'ok';
+    markReported(ctx.type,ctx.id);
+    closeReport();
+    if(st==='duplicate'){toast('你已经举报过这条内容了，站长会尽快处理','warning');return;}
+    toast('举报已提交，感谢你维护社区环境','success');
+    refreshReportedUI(ctx.type,ctx.id);
+  }).catch(function(e){done();toast('举报失败：'+friendly(e),'error');});
+}
+
 /* ---------- Supabase ---------- */
 function initSb(){
   var tries=0;
@@ -860,6 +926,9 @@ function replyItem(r,depth,parent){
           '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10.5v9"/><path d="M7 19.5h9.1a2.2 2.2 0 0 0 2.15-1.75l1.3-6.1A2.2 2.2 0 0 0 17.4 8.9H13V6.2a2.2 2.2 0 0 0-2.2-2.2l-3.8 6.5"/></svg>'+
           '<span>'+((displayCount(r.id)>0)?displayCount(r.id):'')+'</span>'+
         '</button>'+
+        ((me&&r.user_id&&String(r.user_id)===String(me.id))?'':(isReported('reply',r.id)
+          ?'<button type="button" class="cm-reply-report" disabled>已举报</button>'
+          :'<button type="button" class="cm-reply-report" data-rreport="'+escAttr(r.id)+'">举报</button>'))+
       '</div>'+
     '</div></div>';
 }
@@ -917,6 +986,14 @@ function renderReplies(postId){
       toggleLike(btn.getAttribute('data-rlike'),btn);
     });
   });
+  $$('[data-rreport]',box).forEach(function(btn){
+    btn.addEventListener('click',function(e){
+      e.preventDefault();e.stopPropagation();
+      var rid=btn.getAttribute('data-rreport');
+      var r=all.filter(function(x){return String(x.id)===String(rid);})[0];
+      openReport('reply',rid,r?r.user_id:null);
+    });
+  });
 }
 function updateReplyTarget(){
   var bar=$('#cmReplyTarget'),nm=$('#cmReplyTargetName');
@@ -962,6 +1039,16 @@ function fillDiscuss(x){
   if(lk)paintPostVote();
   var cm=$('#cmActCmt');if(cm)cm.textContent=n;
   var cnt=$('#cmReplyCount');if(cnt)cnt.textContent=n;
+  /* 举报按钮：自己的帖子不显示，已举报的置灰显示「已举报」 */
+  var rp=$('#cmActReport'),rt=$('#cmActReportTxt');
+  if(rp){
+    var own=!!(me&&x.user_id&&String(x.user_id)===String(me.id));
+    var done=isReported('post',x.id);
+    rp.style.display=own?'none':'';
+    rp.disabled=done;
+    if(rt)rt.textContent=done?'已举报':'举报';
+    rp.title=done?'你已举报过这条讨论':'举报这条讨论';
+  }
 }
 function discussUrl(){
   if(!curDiscussId)return '';
@@ -1372,7 +1459,7 @@ function renderDetail(q,id,isHeal){
       '<div class="cm-q-title">'+esc(q.title)+'</div>'+
       '<div class="cm-q-meta"><span>👁 '+((parseInt(q.views,10)||0)+1)+' 浏览</span><span>💬 '+(q.answers_count||0)+' 回答</span><span>'+ago(q.created_at)+'</span></div>'+
       '<div class="cm-q-body">'+clean(q.body)+'</div>'+
-      '<div class="cm-q-actions"><button class="btn btn-sm'+(isVoted('q:'+id)?' voted':'')+'" id="cmVoteQ">'+(isVoted('q:'+id)?'👍 已赞':'👍 '+(q.votes||0))+'</button><button class="btn btn-sm btn-primary" id="cmAnswerBtn"><i class="fas fa-pen"></i> 写回答</button><button class="btn btn-sm" id="cmShare"><i class="fas fa-link"></i> 复制链接</button></div>'+
+      '<div class="cm-q-actions"><button class="btn btn-sm'+(isVoted('q:'+id)?' voted':'')+'" id="cmVoteQ">'+(isVoted('q:'+id)?'👍 已赞':'👍 '+(q.votes||0))+'</button><button class="btn btn-sm btn-primary" id="cmAnswerBtn"><i class="fas fa-pen"></i> 写回答</button><button class="btn btn-sm" id="cmShare"><i class="fas fa-link"></i> 复制链接</button><button class="btn btn-sm" id="cmReportQ">举报</button></div>'+
       '<h3 class="cm-section-title">💬 全部回答 <span id="ansCount">'+(q.answers_count||0)+'</span></h3>'+
       '<div id="cmAnswers"><div class="cm-skel"></div></div>'+
       '<div class="cm-answer-inline" id="cmAnswerInlineWrap">'+
@@ -1399,6 +1486,15 @@ function renderDetail(q,id,isHeal){
   if($('#cmShare'))$('#cmShare').onclick=function(){
     copyText(location.origin+'/community.html?post='+encodeURIComponent(id)).then(function(){toast('链接已复制，可直接分享','success');}).catch(function(){toast('复制失败，请手动复制地址栏链接','warning');});
   };
+  var rq=$('#cmReportQ');
+  if(rq){
+    var ownQ=!!(me&&q.user_id&&String(q.user_id)===String(me.id));
+    var doneQ=isReported('question',id);
+    rq.style.display=ownQ?'none':'';
+    rq.disabled=doneQ;
+    rq.textContent=doneQ?'已举报':'举报';
+    rq.onclick=function(){openReport('question',id,q.user_id);};
+  }
   if(!isHeal){loadAnswers(id);window.scrollTo({top:0,behavior:'smooth'});}
   else if($('#cmAnswers .cm-skel'))loadAnswers(id);
 }
@@ -1475,10 +1571,21 @@ function loadAnswers(qid){
     if(!data.length){box.innerHTML='<div class="cm-empty" style="padding:30px"><div class="icon">🪑</div><p>还没有回答，快来抢沙发！</p></div>';return;}
     box.innerHTML=data.map(function(a){
       var vd=isVoted('a:'+a.id);
+      var ownA=!!(me&&a.user_id&&String(a.user_id)===String(me.id));
+      var repA=ownA?'':(isReported('answer',a.id)
+        ?'<button type="button" class="cm-answer-report" disabled>已举报</button>'
+        :'<button type="button" class="cm-answer-report" data-areport="'+escAttr(a.id)+'">举报</button>');
       return '<div class="cm-answer"><div class="cm-answer-meta"><span>🙋 匿名用户</span><span>'+ago(a.created_at)+'</span></div>'+
         '<div class="cm-answer-body">'+clean(a.body)+'</div>'+
-        '<div class="cm-answer-foot"><button class="cm-vote'+(vd?' voted':'')+'" data-avote="'+escAttr(a.id)+'">'+(vd?'👍 已赞':'👍 '+(a.votes||0))+'</button></div></div>';
+        '<div class="cm-answer-foot"><button class="cm-vote'+(vd?' voted':'')+'" data-avote="'+escAttr(a.id)+'">'+(vd?'👍 已赞':'👍 '+(a.votes||0))+'</button>'+repA+'</div></div>';
     }).join('');
+    $$('[data-areport]',box).forEach(function(btn){
+      btn.onclick=function(){
+        var aid=btn.dataset.areport;
+        var ans=data.filter(function(x){return String(x.id)===String(aid);})[0];
+        openReport('answer',aid,ans?ans.user_id:null);
+      };
+    });
     $$('[data-avote]',box).forEach(function(btn){
       btn.onclick=function(){
         if(!requireLogin())return;
@@ -1541,6 +1648,17 @@ function bindModals(){
   if(vb)vb.onclick=function(e){e.preventDefault();if(curDiscussId!=null)toggleLike(curDiscussId,vb);};
   var fb=$('#cmActFav');
   if(fb)fb.onclick=toggleFav;
+  /* 举报：帖子 / 评论 / 提问 / 回答 */
+  var rpBtn=$('#cmActReport');
+  if(rpBtn)rpBtn.onclick=function(e){e.preventDefault();if(curDiscussId!=null)openReport('post',curDiscussId,curDiscussAuthor);};
+  if($('#cmReportClose'))$('#cmReportClose').onclick=closeReport;
+  if($('#cmReportCancel'))$('#cmReportCancel').onclick=closeReport;
+  $$('#cmReportReasons .cm-report-reason').forEach(function(b){
+    b.onclick=function(){reportReason=b.dataset.reason||'';paintReportReason();};
+  });
+  var rDet=$('#cmReportDetail');
+  if(rDet)rDet.addEventListener('input',function(){var c=$('#cmReportCount');if(c)c.textContent=rDet.value.length;});
+  if($('#cmReportSubmit'))$('#cmReportSubmit').onclick=submitReport;
   var ac=$('#cmActComment');
   if(ac)ac.onclick=function(){
     var ed=$('#cmReplyInput');

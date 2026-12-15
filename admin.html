@@ -1606,6 +1606,9 @@ async penalties(f){if(!supabaseClient)return [];f=f||false;var n=Date.now();if(!
 async addPenalty(o){if(!supabaseClient)throw new Error('客户端未初始化');var r=await this._t(supabaseClient.from('user_penalties').insert(o).select());if(r.error)throw r.error;this._pn=null;return r.data?r.data[0]:null;},
 async revokePenalty(id){if(!supabaseClient)throw new Error('客户端未初始化');var r=await this._t(supabaseClient.from('user_penalties').update({revoked_at:new Date().toISOString(),revoked_by:(currentAdminUser&&currentAdminUser.id)||null}).eq('id',id).select('id'));if(r.error)throw r.error;if(!r.data||!r.data.length)throw new Error('撤销失败或权限不足');this._pn=null;},
 async modLogs(f){if(!supabaseClient)return [];f=f||false;var n=Date.now();if(!f&&this._mlg&&n-this._mlgT<this._ttl)return this._mlg;try{var r=await this._t(supabaseClient.from('moderation_logs').select('*').order('created_at',{ascending:false}).limit(200));if(r.error){this._mlgErr=r.error;return this._mlg||[];}this._mlgErr=null;this._mlg=r.data||[];this._mlgT=n;return this._mlg;}catch(e){this._mlgErr=e;return this._mlg||[];}},
+async reports(f){if(!supabaseClient)return [];f=f||false;var n=Date.now();if(!f&&this._rp&&n-this._rpT<this._ttl)return this._rp;try{var r=await this._t(supabaseClient.from('content_reports').select('*').order('created_at',{ascending:false}).limit(400));if(r.error){this._rpErr=r.error;return this._rp||[];}this._rpErr=null;this._rp=r.data||[];this._rpT=n;return this._rp;}catch(e){this._rpErr=e;return this._rp||[];}},
+async closeReports(type,id,status){if(!supabaseClient)throw new Error('客户端未初始化');var r=await this._t(supabaseClient.from('content_reports').update({status:status||'resolved',handled_by:(currentAdminUser&&currentAdminUser.id)||null,handled_at:new Date().toISOString()}).eq('target_type',type).eq('target_id',String(id)).eq('status','open').select('id'));if(r.error)throw r.error;this._rp=null;return (r.data||[]).length;},
+async adminDeleteContent(type,id){if(!supabaseClient)throw new Error('客户端未初始化');var r=await this._t(supabaseClient.rpc('admin_delete_content',{p_type:type,p_target:String(id)}));if(r.error)throw r.error;this._disc=null;this._qu=null;this._an=null;bumpDataRev();return (r.data&&r.data.deleted)||0;},
 async an(f){if(!supabaseClient)return [];f=f||false;var n=Date.now();if(!f&&this._an&&n-this._anT<this._ttl)return this._an;try{var r=await this._t(supabaseClient.from('answers').select('*').order('created_at',{ascending:true}));if(r.error)return this._an||[];this._an=r.data||[];this._anT=n;return this._an;}catch(e){return this._an||[];}},
 async addAn(a){if(!supabaseClient)return null;try{var r=await this._t(supabaseClient.from('answers').insert(a).select());if(r.error)return null;this._an=null;return r.data?r.data[0]:null;}catch(e){return null;}},
 async updQCount(id,c){if(!supabaseClient)return;try{await this._t(supabaseClient.from('questions').update({answers_count:c}).eq('id',id));this._qu=null;}catch(e){}},
@@ -3557,6 +3560,7 @@ h+='<div class="toolbar" style="gap:6px;">'
   +'<button class="btn btn-sm '+(sub==='disc'?'btn-primary':'btn-outline')+'" id="cmSubDisc">💭 社区讨论</button>'
   +'<button class="btn btn-sm '+(sub==='terms'?'btn-primary':'btn-outline')+'" id="cmSubTerms">🛡 屏蔽词</button>'
   +'<button class="btn btn-sm '+(sub==='penalty'?'btn-primary':'btn-outline')+'" id="cmSubPenalty">🚫 用户处罚</button>'
+  +'<button class="btn btn-sm '+(sub==='reports'?'btn-primary':'btn-outline')+'" id="cmSubReports">🚩 举报队列</button>'
   +'<button class="btn btn-sm btn-outline" id="cmRlsBtn" style="margin-left:auto;" title="若写入报权限错误，执行这段 SQL">⚙ 权限修复 SQL</button>'
   +'</div><div id="cmRlsBox" class="hidden" style="margin:0 0 14px;padding:12px 14px;border:1px solid var(--bd);border-radius:10px;background:var(--glassSoft);font-size:.8rem;">'
   +'<div style="margin-bottom:8px;color:var(--tx2);">在 Supabase SQL Editor 执行下面这段，授予管理员对社区表的读写权限（只需一次）：</div>'
@@ -3568,13 +3572,20 @@ c.querySelector('#cmSubNotice').addEventListener('click',function(){self._cmSub=
 c.querySelector('#cmSubDisc').addEventListener('click',function(){self._cmSub='disc';self.renderCommunity(c);});
 c.querySelector('#cmSubTerms').addEventListener('click',function(){self._cmSub='terms';self.renderCommunity(c);});
 c.querySelector('#cmSubPenalty').addEventListener('click',function(){self._cmSub='penalty';self.renderCommunity(c);});
+c.querySelector('#cmSubReports').addEventListener('click',function(){self._cmSub='reports';self.renderCommunity(c);});
 c.querySelector('#cmRlsBtn').addEventListener('click',function(){var b=c.querySelector('#cmRlsBox');b.classList.toggle('hidden');});
 c.querySelector('#cmRlsCopy').addEventListener('click',function(){var t=c.querySelector('#cmRlsSql');t.select();try{document.execCommand('copy');toast('SQL 已复制');}catch(e){toast('请手动复制','warning');}});
 var pane=c.querySelector('#cmPane');
 if(sub==='notice')this.renderCommunityNotices(pane);
 else if(sub==='disc')this.renderCommunityDisc(pane);
 else if(sub==='terms')this.renderCommunityTerms(pane);
+else if(sub==='reports')this.renderCommunityReports(pane);
 else this.renderCommunityPenalty(pane);
+if(supabaseClient){
+  try{supabaseClient.from('content_reports').select('id',{count:'exact',head:true}).eq('status','open').then(function(r){
+    if(r&&!r.error&&r.count>0){var rb=c.querySelector('#cmSubReports');if(rb)rb.textContent='🚩 举报队列 ('+r.count+')';}
+  }).catch(function(){});}catch(e){}
+}
 },
 renderCommunityNotices:function(pane){
 var self=this;
@@ -3715,6 +3726,8 @@ DB.discussion(true).then(function(list){
 },
 /* ══ 社区治理 · 屏蔽词 ══ */
 MOD_KIND:{dirty:['脏话','#ef4444'],ads:['引流广告','#f59e0b'],custom:['自定义','#6366f1']},
+REP_TYPE:{post:['主帖','#3b82f6'],reply:['评论','#8b5cf6'],question:['提问','#0891b2'],answer:['回答','#0d9488']},
+REP_REASON:{dirty:['脏话辱骂','#ef4444'],ads:['广告引流','#f59e0b'],spam:['垃圾灌水','#6366f1'],other:['其他','#64748b']},
 _renderTermsTable:function(pane,list,kw){
 var self=this;
 var blockN=list.filter(function(t){return t.action==='block';}).length;
@@ -3883,19 +3896,169 @@ ov.remove();self.renderCommunityTerms(pane);
 openModerationSql:function(){
 var ov=document.createElement('div');ov.className='modal-overlay ui-open';
 ov.innerHTML='<div class="modal-box" style="max-width:760px;"><div class="modal-header"><h3>⚙ 社区治理建表 SQL</h3><span class="close-btn ann-x">✕</span></div>'
-+'<div class="modal-body"><p style="font-size:.82rem;color:var(--tx2);line-height:1.9;margin:0 0 10px;">打开 Supabase → SQL Editor → New query，把下面整段粘贴进去执行一次即可（可重复执行）。<br>执行完「屏蔽词 / 用户处罚」两个页签就能用了。</p>'
++'<div class="modal-body"><p style="font-size:.82rem;color:var(--tx2);line-height:1.9;margin:0 0 10px;">打开 Supabase → SQL Editor → New query，把下面整段粘贴进去执行一次即可（可重复执行）。<br>执行完「屏蔽词 / 用户处罚 / 举报队列」三个页签就能用了；之前执行过旧版的，整段重跑一次就会补上举报相关表和函数。</p>'
 +'<textarea readonly id="modSqlBox" style="width:100%;height:300px;font-family:monospace;font-size:.7rem;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--inp);color:var(--tx);">正在加载…</textarea></div>'
 +'<div class="modal-footer"><button class="btn btn-outline ann-x">关闭</button><button class="btn btn-primary" id="modSqlCopy">复制 SQL</button></div></div>';
 document.body.appendChild(ov);
 ov.querySelectorAll('.ann-x').forEach(function(x){x.addEventListener('click',function(){ov.remove();});});
 ov.addEventListener('click',function(e){if(e.target===ov)ov.remove();});
 var box=ov.querySelector('#modSqlBox');
-fetch('/seo/community-moderation-schema.sql?v=1').then(function(r){return r.text();}).then(function(t){
+fetch('/seo/community-moderation-schema.sql?v=2').then(function(r){return r.text();}).then(function(t){
 box.value=t;
 }).catch(function(){box.value='-- 读取失败，请直接打开仓库里的 seo/community-moderation-schema.sql 复制';});
 ov.querySelector('#modSqlCopy').addEventListener('click',function(){
 box.select();try{document.execCommand('copy');toast('SQL 已复制');}catch(e){toast('请手动复制','warning');}
 });
+},
+/* ══ 社区治理 · 举报队列 ══ */
+renderCommunityReports:function(pane){
+var self=this;
+pane.innerHTML='<div class="loading-spinner"><span class="spinner"></span> 加载举报队列...</div>';
+Promise.all([DB.reports(true),DB.pf(true)]).then(function(res){
+var list=res[0]||[],users=res[1]||[];
+var err=DB._rpErr;
+var msg=((err&&err.message)||'')+' '+((err&&err.code)||'');
+if(err&&/content_reports|schema cache|does not exist|42P01|PGRST205|Could not find/i.test(msg)){
+pane.innerHTML='<div class="empty-state"><div class="icon">🚩</div><h3>还没建举报表</h3>'
++'<p style="max-width:600px;margin:0 auto 16px;line-height:1.9;color:var(--tx2);">在 Supabase → SQL Editor 重新执行一次社区治理脚本（幂等，可整段重跑），会补上「举报表」与举报 / 删内容函数。<br>执行完回来点「我已执行」。</p>'
++'<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;"><button class="btn btn-sm btn-primary" id="cmRepSql">📋 查看建表 SQL</button>'
++'<button class="btn btn-sm btn-outline" id="cmRepRetry">⟳ 我已执行，刷新</button></div></div>';
+var sqlb=pane.querySelector('#cmRepSql');if(sqlb)sqlb.addEventListener('click',function(){self.openModerationSql();});
+var rb=pane.querySelector('#cmRepRetry');if(rb)rb.addEventListener('click',function(){DB._rp=null;self.renderCommunityReports(pane);});
+return;
+}
+var nameMap={};
+users.forEach(function(u){nameMap[u.id]=u.username||String(u.email||'').split('@')[0]||shortId(u.id);});
+function uname(id){return id?(nameMap[id]||('用户'+String(id).slice(0,6))):'（无作者信息）';}
+var tab=self._rpTab||'open';
+var open=list.filter(function(x){return x.status==='open';});
+var done=list.filter(function(x){return x.status!=='open';});
+var today=new Date();today.setHours(0,0,0,0);
+var todayN=list.filter(function(x){return x.created_at&&new Date(x.created_at)>=today;}).length;
+var tset={};open.forEach(function(x){if(x.target_user)tset[x.target_user]=1;});
+function card(label,val,color){return '<div style="padding:12px 14px;border:1px solid var(--bd);border-radius:10px;background:var(--glassSoft);"><div style="font-size:.72rem;color:var(--dim);">'+label+'</div><div style="font-size:1.4rem;font-weight:700;margin-top:2px;color:'+(color||'var(--tx)')+';">'+val+'</div></div>';}
+var h='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 16px;">'
++card('待处理举报',open.length,open.length?'#ef4444':'')
++card('今日新增',todayN,todayN?'#f59e0b':'')
++card('已处理 / 已忽略',done.length)
++card('涉及用户',Object.keys(tset).length)+'</div>';
+h+='<div class="toolbar" style="flex-wrap:wrap;gap:6px;">'
++'<button class="btn btn-sm '+(tab==='open'?'btn-primary':'btn-outline')+'" id="cmRepTabOpen">待处理'+(open.length?' ('+open.length+')':'')+'</button>'
++'<button class="btn btn-sm '+(tab==='done'?'btn-primary':'btn-outline')+'" id="cmRepTabDone">已处理 ('+done.length+')</button>'
++'<button class="btn btn-sm btn-outline" id="cmRepRefresh" style="margin-left:auto;">⟳ 刷新</button>'
++'</div><div id="cmRepArea"></div>';
+pane.innerHTML=h;
+pane.querySelector('#cmRepTabOpen').addEventListener('click',function(){self._rpTab='open';self.renderCommunityReports(pane);});
+pane.querySelector('#cmRepTabDone').addEventListener('click',function(){self._rpTab='done';self.renderCommunityReports(pane);});
+pane.querySelector('#cmRepRefresh').addEventListener('click',function(){DB._rp=null;self.renderCommunityReports(pane);toast('已刷新');});
+var area=pane.querySelector('#cmRepArea');
+if(tab==='open')self._renderRepCards(area,open,uname,pane);
+else self._renderRepDone(area,done,uname);
+}).catch(function(e){
+pane.innerHTML='<div class="empty-state"><div class="icon">⚠️</div><h3>加载失败</h3><p>'+escapeHTML(e.message||'网络异常')+'</p></div>';
+});
+},
+_renderRepCards:function(area,open,uname,pane){
+var self=this;
+if(!open.length){area.innerHTML='<div class="empty-state"><div class="icon">✅</div><h3>没有待处理的举报</h3><p>社区很干净，暂时不用处理。</p></div>';return;}
+var groups={},order=[];
+open.forEach(function(r){
+var k=r.target_type+'|'+r.target_id;
+if(!groups[k]){groups[k]={type:r.target_type,id:r.target_id,items:[],author:r.target_user};order.push(groups[k]);}
+groups[k].items.push(r);
+if(r.target_user)groups[k].author=r.target_user;
+});
+var REASON_TXT={dirty:'不文明用语',ads:'发布引流广告',spam:'垃圾灌水',other:'违反社区规范'};
+var h='';
+order.forEach(function(g){
+var items=g.items.slice().sort(function(a,b){return new Date(a.created_at||0)-new Date(b.created_at||0);});
+var latest=items[items.length-1];
+var tc=(self.REP_TYPE||{})[g.type]||['内容','#64748b'];
+var reps={};
+items.forEach(function(it){reps[it.reason]=(reps[it.reason]||0)+1;});
+var repBadges='';
+Object.keys(reps).forEach(function(k){
+var rc=(self.REP_REASON||{})[k]||[k,'#64748b'];
+repBadges+='<span style="display:inline-block;padding:1px 8px;border-radius:20px;font-size:.66rem;color:#fff;background:'+rc[1]+';margin-right:4px;">'+rc[0]+(reps[k]>1?' ×'+reps[k]:'')+'</span>';
+});
+var excerpt='';
+items.forEach(function(it){if(!excerpt&&it.excerpt)excerpt=it.excerpt;});
+var details=[];
+items.forEach(function(it){if(it.detail)details.push({who:uname(it.reporter_id),t:it.detail});});
+var link='';
+if(g.type==='post'||g.type==='question')link='<a href="/community.html?post='+encodeURIComponent(g.id)+'" target="_blank" rel="noopener" class="btn btn-sm btn-outline" style="text-decoration:none;">查看原帖 ↗</a>';
+h+='<div class="rp-card" data-type="'+escapeAttr(g.type)+'" data-id="'+escapeAttr(g.id)+'" data-user="'+escapeAttr(g.author||'')+'" data-reason="'+escapeAttr(REASON_TXT[latest.reason]||'违反社区规范')+'" style="border:1px solid var(--bd);border-radius:12px;background:var(--glassSoft);padding:14px 16px;margin-bottom:10px;">'
++'<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">'
++'<span style="display:inline-block;padding:1px 8px;border-radius:20px;font-size:.66rem;color:#fff;background:'+tc[1]+';">'+tc[0]+'</span>'
++repBadges
++'<span style="font-size:.72rem;color:var(--tx2);">被举报人：<b>'+escapeHTML(uname(g.author))+'</b></span>'
++'<span style="font-size:.7rem;color:var(--dim);margin-left:auto;">'+items.length+' 人举报 · 最近 '+(latest.created_at?formatDate(latest.created_at):'-')+'</span>'
++'</div>'
++'<div style="font-size:.84rem;line-height:1.75;color:var(--tx);background:var(--glass);border:1px solid var(--bd);border-radius:8px;padding:10px 12px;margin-bottom:8px;white-space:pre-wrap;word-break:break-word;max-height:120px;overflow:auto;">'+escapeHTML(excerpt||'（无内容快照）')+'</div>'
++(details.length?'<div style="font-size:.74rem;color:var(--tx2);line-height:1.8;margin-bottom:8px;">'+details.map(function(d){return '· '+escapeHTML(d.who)+'：'+escapeHTML(d.t);}).join('<br>')+'</div>':'')
++'<div style="font-size:.7rem;color:var(--dim);margin-bottom:10px;">举报人：'+escapeHTML(items.map(function(it){return uname(it.reporter_id);}).join('、'))+'</div>'
++'<div class="actions" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">'
++link
++'<button class="btn btn-sm btn-outline rp-del" data-type="'+escapeAttr(g.type)+'" data-id="'+escapeAttr(g.id)+'" style="color:#ef4444;border-color:#ef4444;">🗑 删除内容</button>'
++(g.author?'<button class="btn btn-sm btn-outline rp-ban" data-user="'+escapeAttr(g.author)+'" data-type="'+escapeAttr(g.type)+'" data-id="'+escapeAttr(g.id)+'" style="color:#ef4444;border-color:#ef4444;">🚫 封号</button><button class="btn btn-sm btn-outline rp-mute" data-user="'+escapeAttr(g.author)+'" data-type="'+escapeAttr(g.type)+'" data-id="'+escapeAttr(g.id)+'">🔇 禁言</button>':'<span style="font-size:.7rem;color:var(--dim);">该内容没有作者信息，无法封禁</span>')
++'<button class="btn btn-sm btn-outline rp-ignore" data-type="'+escapeAttr(g.type)+'" data-id="'+escapeAttr(g.id)+'" style="margin-left:auto;">忽略</button>'
++'</div></div>';
+});
+area.innerHTML=h;
+area.querySelectorAll('.rp-del').forEach(function(b){b.addEventListener('click',async function(){
+var type=this.dataset.type,id=this.dataset.id;
+var tip=type==='post'?'确定删除这条主帖？其下所有评论会一起删除。':type==='question'?'确定删除这个提问？其下所有回答会一起删除。':'确定删除这条内容？';
+if(!(await uiConfirm(tip,{title:'删除被举报内容',icon:'🗑',danger:true,okText:'删除'})))return;
+var btn=this;btn.disabled=true;
+try{
+await DB.adminDeleteContent(type,id);
+try{await DB.closeReports(type,id,'resolved');}catch(e2){}
+DB.addLog('删除被举报内容',type+' '+shortId(id));
+toast('已删除内容');
+self.renderCommunityReports(pane);
+}catch(e){toast('删除失败：'+(e.message||'权限不足，请确认已执行最新治理 SQL'),'error');btn.disabled=false;}
+});});
+area.querySelectorAll('.rp-ignore').forEach(function(b){b.addEventListener('click',async function(){
+var type=this.dataset.type,id=this.dataset.id;
+if(!(await uiConfirm('确定忽略这条（组）举报？内容不会被处理。',{title:'忽略举报',icon:'🙈',okText:'忽略'})))return;
+var btn=this;btn.disabled=true;
+try{await DB.closeReports(type,id,'dismissed');DB.addLog('忽略举报',type+' '+shortId(id));toast('已忽略');self.renderCommunityReports(pane);}
+catch(e){toast('操作失败：'+(e.message||'权限不足'),'error');btn.disabled=false;}
+});});
+function bindPen(sel,kind){
+area.querySelectorAll(sel).forEach(function(b){b.addEventListener('click',function(){
+var card=b.closest('.rp-card');
+self.openPenaltyDialog({
+  user_id:b.dataset.user,name:uname(b.dataset.user),kind:kind,
+  reason:card?card.dataset.reason:'违反社区规范',
+  onDone:function(){
+    DB.closeReports(b.dataset.type,b.dataset.id,'resolved').then(function(){},function(){}).then(function(){self.renderCommunityReports(pane);});
+  }
+},pane);
+});});
+}
+bindPen('.rp-ban','ban');
+bindPen('.rp-mute','mute');
+},
+_renderRepDone:function(area,done,uname){
+var self=this;
+var h='<div class="table-wrap"><table class="comm-table"><thead><tr><th style="width:140px;">处理时间</th><th style="width:70px;">类型</th><th>内容摘要</th><th style="width:130px;">被举报人</th><th style="width:130px;">原因</th><th style="width:80px;">结果</th></tr></thead><tbody>';
+if(!done.length){
+h+='<tr class="empty-row"><td colspan="6">还没有处理记录</td></tr>';
+}else{
+done.slice(0,200).forEach(function(r){
+var tc=(self.REP_TYPE||{})[r.target_type]||['内容','#64748b'];
+var rc=(self.REP_REASON||{})[r.reason]||[r.reason,'#64748b'];
+h+='<tr><td data-label="处理时间" style="font-size:.7rem;">'+(r.handled_at?formatDate(r.handled_at):(r.created_at?formatDate(r.created_at):'-'))+'</td>'
++'<td data-label="类型"><span style="display:inline-block;padding:1px 8px;border-radius:20px;font-size:.66rem;color:#fff;background:'+tc[1]+';">'+tc[0]+'</span></td>'
++'<td data-label="摘要" style="font-size:.76rem;color:var(--tx2);max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="'+escapeAttr(r.excerpt||'')+'">'+escapeHTML(r.excerpt||'（无快照）')+'</td>'
++'<td data-label="被举报人" style="font-size:.74rem;">'+escapeHTML(uname(r.target_user))+'</td>'
++'<td data-label="原因" style="font-size:.74rem;"><span style="color:'+rc[1]+';font-weight:600;">'+rc[0]+'</span>'+(r.detail?'<div style="font-size:.68rem;color:var(--dim);">'+escapeHTML(r.detail)+'</div>':'')+'</td>'
++'<td data-label="结果">'+(r.status==='dismissed'?'<span style="color:#94a3b8;font-size:.74rem;">已忽略</span>':'<span style="color:#16a34a;font-size:.74rem;font-weight:600;">已处理</span>')+'</td></tr>';
+});
+}
+h+='</tbody></table></div>';
+area.innerHTML=h;
 },
 /* ══ 社区治理 · 用户处罚 ══ */
 renderCommunityPenalty:function(pane){
@@ -4016,7 +4179,7 @@ ov.innerHTML='<div class="modal-box" style="max-width:520px;"><div class="modal-
 +'<div class="modal-body ann-edit-body">'
 +'<div class="ann-field"><label for="pnDur">时长</label><select id="pnDur" style="width:100%;height:38px;border-radius:8px;border:1px solid var(--bd);background:var(--inp);color:var(--tx);padding:0 10px;">'+opts+'</select>'
 +'<div class="ann-hint">'+(isBan?'封号后该用户无法发帖、评论、提问、回答，登录后会在社区页看到提示。':'禁言期间可以浏览，但不能发帖、评论、提问、回答。')+'</div></div>'
-+'<div class="ann-field"><label for="pnReason">原因</label><input type="text" id="pnReason" maxlength="80" placeholder="例如：发布引流广告 / 多次辱骂他人" value="'+(isBan?'发布引流广告':'不文明用语')+'" /><div class="ann-hint">会展示给该用户，写清楚有助于减少申诉。</div></div>'
++'<div class="ann-field"><label for="pnReason">原因</label><input type="text" id="pnReason" maxlength="80" placeholder="例如：发布引流广告 / 多次辱骂他人" value="'+escapeAttr(o.reason||(isBan?'发布引流广告':'不文明用语'))+'" /><div class="ann-hint">会展示给该用户，写清楚有助于减少申诉。</div></div>'
 +'</div><div class="modal-footer"><button class="btn btn-outline ann-x">取消</button><button class="btn btn-primary" id="pnSave">'+(isBan?'确认封号':'确认禁言')+'</button></div></div>';
 document.body.appendChild(ov);
 ov.querySelectorAll('.ann-x').forEach(function(x){x.addEventListener('click',function(){ov.remove();});});
@@ -4035,7 +4198,8 @@ try{
 await DB.addPenalty({user_id:o.user_id,kind:isBan?'ban':'mute',reason:reason||null,until:until,created_by:(currentAdminUser&&currentAdminUser.id)||null});
 DB.addLog(isBan?'封号':'禁言','用户 '+shortId(o.user_id)+' · '+(dur==='forever'?'永久':dur+' 天')+' · '+reason);
 toast(isBan?'已封号':'已禁言');
-ov.remove();self.renderCommunityPenalty(pane);
+ov.remove();
+if(typeof o.onDone==='function'){o.onDone();}else{self.renderCommunityPenalty(pane);}
 }catch(e){toast('操作失败：'+(e.message||'权限不足'),'error');btn.disabled=false;btn.textContent=isBan?'确认封号':'确认禁言';}
 });
 },

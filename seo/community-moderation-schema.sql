@@ -386,5 +386,174 @@ drop trigger if exists trg_guard_profile on public.profiles;
 create trigger trg_guard_profile before insert or update on public.profiles
   for each row execute function public.guard_profile_fields();
 
--- ── 11. 完成 ────────────────────────────────────────────────
+-- ── 11. 用户举报 ────────────────────────────────────────────
+-- 帖子 / 评论 / 提问 / 回答都能被举报；前台只能通过 submit_report() 写入，
+-- 内容作者与摘要快照由服务端取，前端伪造不了。
+create table if not exists public.content_reports (
+  id          bigserial primary key,
+  target_type text not null,                 -- post 讨论主帖 / reply 讨论评论 / question 提问 / answer 回答
+  target_id   text not null,                 -- 兼容 bigint（讨论）与 uuid（问答）
+  target_user uuid,                          -- 被举报内容的作者
+  reporter_id uuid,                          -- 举报人
+  reason      text not null,                 -- dirty 脏话辱骂 / ads 广告引流 / spam 垃圾灌水 / other 其他
+  detail      text,                          -- 举报人补充说明
+  excerpt     text,                          -- 举报时的内容快照（内容后来被删也能追溯）
+  status      text not null default 'open',  -- open 待处理 / resolved 已处理 / dismissed 已忽略
+  handled_by  uuid,
+  handled_at  timestamptz,
+  created_at  timestamptz not null default now()
+);
+create unique index if not exists content_reports_once_uq
+  on public.content_reports (reporter_id, target_type, target_id);
+create index if not exists content_reports_status_idx
+  on public.content_reports (status, created_at desc);
+create index if not exists content_reports_target_idx
+  on public.content_reports (target_type, target_id);
+create index if not exists content_reports_time_idx
+  on public.content_reports (created_at desc);
+
+alter table public.content_reports enable row level security;
+
+-- 管理员可读可改（处理队列）；普通用户只能看到自己提交的举报
+drop policy if exists cr_admin_all on public.content_reports;
+create policy cr_admin_all on public.content_reports
+  for all to authenticated
+  using      (exists (select 1 from public.profiles p where p.id = auth.uid() and p.is_admin = true))
+  with check (exists (select 1 from public.profiles p where p.id = auth.uid() and p.is_admin = true));
+
+drop policy if exists cr_self_read on public.content_reports;
+create policy cr_self_read on public.content_reports
+  for select to authenticated using (auth.uid() = reporter_id);
+
+-- 提交举报：登录后调用，服务端自动补全作者 / 摘要，并做去重与频率限制
+create or replace function public.submit_report(
+  p_type   text,
+  p_target text,
+  p_reason text,
+  p_detail text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  uid     uuid := auth.uid();
+  t_user  uuid;
+  t_text  text;
+  n_today integer;
+  inserted integer := 0;
+begin
+  if uid is null then
+    raise exception '请先登录后再举报' using errcode = '28000';
+  end if;
+  if p_type not in ('post','reply','question','answer') then
+    raise exception '不支持的举报类型' using errcode = 'P0001';
+  end if;
+  if p_reason not in ('dirty','ads','spam','other') then
+    raise exception '请选择举报原因' using errcode = 'P0001';
+  end if;
+
+  -- 找出被举报内容的作者与正文
+  if p_type = 'post' then
+    select user_id, content into t_user, t_text
+      from public.software_discussions where id::text = p_target and parent_id is null;
+  elsif p_type = 'reply' then
+    select user_id, content into t_user, t_text
+      from public.software_discussions where id::text = p_target and parent_id is not null;
+  elsif p_type = 'question' then
+    select user_id, coalesce(title,'') || ' ' || coalesce(body,'') into t_user, t_text
+      from public.questions where id::text = p_target;
+  else
+    select user_id, body into t_user, t_text
+      from public.answers where id::text = p_target;
+  end if;
+
+  if t_text is null then
+    raise exception '内容不存在或已被删除' using errcode = 'P0001';
+  end if;
+  if t_user is not null and t_user = uid then
+    raise exception '不能举报自己的内容' using errcode = 'P0001';
+  end if;
+
+  -- 每人每天最多提交 30 条举报，防止恶意刷举报
+  select count(*) into n_today from public.content_reports
+   where reporter_id = uid and created_at > now() - interval '1 day';
+  if n_today >= 30 then
+    raise exception '今天举报得有点多，请明天再试' using errcode = 'P0001';
+  end if;
+
+  insert into public.content_reports (target_type, target_id, target_user, reporter_id, reason, detail, excerpt)
+  values (
+    p_type, p_target, t_user, uid, p_reason,
+    nullif(left(btrim(coalesce(p_detail, '')), 200), ''),
+    left(regexp_replace(regexp_replace(coalesce(t_text,''), '<[^>]*>', ' ', 'g'), '\s+', ' ', 'g'), 300)
+  )
+  on conflict (reporter_id, target_type, target_id) do nothing;
+  get diagnostics inserted = row_count;
+
+  if inserted = 0 then
+    return jsonb_build_object('status', 'duplicate');
+  end if;
+  return jsonb_build_object('status', 'ok');
+end;
+$$;
+
+revoke all on function public.submit_report(text, text, text, text) from public;
+grant execute on function public.submit_report(text, text, text, text) to authenticated;
+
+-- 管理员删除被举报内容（连带子回复 / 回答），并在函数内二次校验管理员身份
+create or replace function public.admin_delete_content(p_type text, p_target text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  is_adm boolean := false;
+  n      integer := 0;
+  qid    uuid;
+begin
+  if auth.uid() is null then
+    raise exception '请先登录' using errcode = '28000';
+  end if;
+  select coalesce(p.is_admin, false) into is_adm from public.profiles p where p.id = auth.uid();
+  if not coalesce(is_adm, false) then
+    raise exception '无权限执行此操作' using errcode = '42501';
+  end if;
+
+  if p_type in ('post','reply') then
+    with recursive tree as (
+      select id from public.software_discussions where id::text = p_target
+      union all
+      select d.id from public.software_discussions d join tree t on d.parent_id = t.id
+    )
+    delete from public.software_discussions where id in (select id from tree);
+    get diagnostics n = row_count;
+  elsif p_type = 'question' then
+    delete from public.answers where question_id::text = p_target;
+    get diagnostics n = row_count;
+    delete from public.questions where id::text = p_target;
+  elsif p_type = 'answer' then
+    select question_id into qid from public.answers where id::text = p_target;
+    delete from public.answers where id::text = p_target;
+    get diagnostics n = row_count;
+    if qid is not null then
+      update public.questions q
+         set answers_count = (select count(*) from public.answers a where a.question_id = qid)
+       where q.id = qid;
+    end if;
+  else
+    raise exception '不支持的举报类型' using errcode = 'P0001';
+  end if;
+
+  return jsonb_build_object('status', 'ok', 'deleted', n);
+end;
+$$;
+
+revoke all on function public.admin_delete_content(text, text) from public;
+grant execute on function public.admin_delete_content(text, text) to authenticated;
+
+-- ── 12. 完成 ────────────────────────────────────────────────
 -- 验证：select count(*), kind from public.moderation_terms group by kind;
+--       select count(*) from public.content_reports;
