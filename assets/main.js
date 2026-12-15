@@ -1405,6 +1405,42 @@ if(card){var likeCount=card.querySelector('.like-count');if(likeCount)likeCount.
 }
 function htmlToText(html){if(!html)return '';var s=String(html).replace(/<[^>]*>/g,' ').replace(/&nbsp;/gi,' ').replace(/<br[^>]*>/gi,' ');var d=document.createElement('div');d.innerHTML=s;return (d.textContent||d.innerText||'').trim();}
 var _questionsClickHandler=null;
+function rpcMissing(err){if(!err)return false;var m=String(err.message||'')+' '+String(err.code||'')+' '+String(err.details||'');return err.code==='PGRST202'||err.code==='404'||/could not find the function|does not exist|schema cache/i.test(m);}
+function qVote(id,onDone){
+supabaseClient.rpc('vote_question',{p_id:id}).then(function(r){
+if(r&&r.error){
+if(!rpcMissing(r.error)){toast('投票失败','warning');return;}
+supabaseClient.from('questions').select('votes').eq('id',id).single().then(function(res){
+if(res.error){toast('投票失败','warning');return;}
+var votes=(parseInt(res.data&&res.data.votes,10)||0)+1;
+supabaseClient.from('questions').update({votes:votes}).eq('id',id).then(function(){onDone(votes);});
+});
+return;
+}
+var d=r&&r.data;onDone((d&&d.votes!=null)?d.votes:null);
+}).catch(function(){toast('投票异常','warning');});
+}
+function aVote(id,onDone){
+supabaseClient.rpc('vote_answer',{p_id:id}).then(function(r){
+if(r&&r.error){
+if(!rpcMissing(r.error)){toast('投票失败','warning');return;}
+supabaseClient.from('answers').select('votes').eq('id',id).single().then(function(res){
+if(res.error){toast('投票失败','warning');return;}
+var votes=(parseInt(res.data&&res.data.votes,10)||0)+1;
+supabaseClient.from('answers').update({votes:votes}).eq('id',id).then(function(){onDone(votes);});
+});
+return;
+}
+var d=r&&r.data;onDone((d&&d.votes!=null)?d.votes:null);
+}).catch(function(){toast('投票异常','warning');});
+}
+function bumpQView(id,curViews){
+supabaseClient.rpc('bump_question_view',{p_id:id}).then(function(r){
+if(r&&r.error&&rpcMissing(r.error)&&curViews!=null){
+supabaseClient.from('questions').update({views:(parseInt(curViews,10)||0)+1}).eq('id',id).then(function(){});
+}
+}).catch(function(){});
+}
 function renderQuestions(category,silent){
 var container=document.getElementById('questionList');
 if(!container)return;
@@ -1434,15 +1470,11 @@ if(target.classList.contains('vote-q')){
 e.stopPropagation();
 if(!requireAuth())return;
 if(!checkSupabase())return;
-supabaseClient.from('questions').select('votes').eq('id',id).single().then(function(res){
-if(res.error){toast('投票失败','warning');return;}
-var votes=(parseInt(res.data&&res.data.votes,10)||0)+1;
-supabaseClient.from('questions').update({votes:votes}).eq('id',id).then(function(){
+qVote(id,function(votes){
 toast('已投票','success');
 var voteEl=container.querySelector('.q-votes-'+id);
-if(voteEl)voteEl.textContent='👍 '+votes;
+if(voteEl&&votes!=null)voteEl.textContent='👍 '+votes;
 });
-}).catch(function(){toast('投票异常','warning');});
 return;
 }
 if(target.classList.contains('view-q')){e.stopPropagation();showQuestionDetail(id,window._qaCache[id]);return;}
@@ -1498,12 +1530,7 @@ else{
 container.innerHTML='<div class="question-detail"><div class="q-title">正在加载文章…</div><div style="margin-top:12px;"><button class="btn btn-sm btn-outline" id="backToQuestions">← 返回问题列表</button></div></div>';
 bindBack();
 }
-supabaseClient.from('questions').select('views').eq('id',qid).single().then(function(res){
-if(!res.error){
-var views=(res.data?res.data.views:0)+1;
-supabaseClient.from('questions').update({views:views}).eq('id',qid).then(function(){});
-}
-}).catch(function(){});
+bumpQView(qid,(fallback&&fallback.views!=null)?fallback.views:null);
 supabaseClient.from('questions').select('*').eq('id',qid).single().then(function(res){
 if(res.error||!res.data){
 if(!fallback){
@@ -1548,15 +1575,11 @@ if(!id)return;
 if(target.classList.contains('vote-a')){
 if(!requireAuth())return;
 if(!checkSupabase())return;
-supabaseClient.from('answers').select('votes').eq('id',id).single().then(function(res){
-if(res.error){toast('投票失败','warning');return;}
-var votes=(parseInt(res.data&&res.data.votes,10)||0)+1;
-supabaseClient.from('answers').update({votes:votes}).eq('id',id).then(function(){
+aVote(id,function(votes){
 toast('已投票','success');
 var voteEl=container.querySelector('.a-votes-'+id);
-if(voteEl)voteEl.textContent=votes;
+if(voteEl&&votes!=null)voteEl.textContent=votes;
 });
-}).catch(function(){toast('投票异常','warning');});
 }
 };
 container.addEventListener('click',_answersClickHandler);
@@ -2788,10 +2811,13 @@ _aAttachments=[];
 renderAttachmentList('a');
 loadAnswers(qid);
 supabaseClient.from('questions').select('answers_count').eq('id',qid).single().then(function(res2){
-if(!res2.error){
-var count=(parseInt(res2.data&&res2.data.answers_count,10)||0)+1;
-supabaseClient.from('questions').update({answers_count:count}).eq('id',qid).then(function(){renderQuestions(null,true);});
-}
+if(res2.error)return;
+var count=parseInt(res2.data&&res2.data.answers_count,10)||0;
+var cached=window._qaCache&&window._qaCache[qid];
+var want=cached?((parseInt(cached.answers_count,10)||0)+1):null;
+if(want!=null&&count<want){
+supabaseClient.from('questions').update({answers_count:want}).eq('id',qid).then(function(){renderQuestions(null,true);});
+}else renderQuestions(null,true);
 });
 });
 });

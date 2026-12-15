@@ -232,6 +232,67 @@ function isMissingRpc(err){
   var m=String(err.message||'')+' '+String(err.code||'')+' '+String(err.details||'');
   return err.code==='PGRST202'||err.code==='404'||/could not find the function|does not exist|schema cache/i.test(m);
 }
+/* 问答点赞 / 浏览：优先走 RPC（票数由服务端统计，前端改不了），SQL 尚未重跑时退回旧写法 */
+function voteQuestion(id,onDone){
+  sb.rpc('vote_question',{p_id:id}).then(function(r){
+    if(r&&r.error){
+      if(!isMissingRpc(r.error)){toast('点赞失败：'+friendly(r.error),'error');return;}
+      sb.from('questions').select('votes').eq('id',id).then(function(rr){
+        var row=pickOne(rr);if(rr.error||!row){toast('点赞失败','error');return;}
+        var v=(parseInt(row.votes,10)||0)+1;
+        sb.from('questions').update({votes:v}).eq('id',id).then(function(r2){
+          if(r2.error){toast('点赞失败：'+friendly(r2.error),'error');return;}
+          onDone(v);
+        });
+      });
+      return;
+    }
+    var d=r&&r.data;
+    onDone(d&&d.votes!=null?d.votes:null);
+  }).catch(function(){toast('网络异常，请重试','error');});
+}
+function voteAnswer(id,onDone){
+  sb.rpc('vote_answer',{p_id:id}).then(function(r){
+    if(r&&r.error){
+      if(!isMissingRpc(r.error)){toast('点赞失败：'+friendly(r.error),'error');return;}
+      sb.from('answers').select('votes').eq('id',id).then(function(rr){
+        var row=pickOne(rr);if(rr.error||!row){toast('点赞失败','error');return;}
+        var v=(parseInt(row.votes,10)||0)+1;
+        sb.from('answers').update({votes:v}).eq('id',id).then(function(r2){
+          if(r2.error){toast('点赞失败：'+friendly(r2.error),'error');return;}
+          onDone(v);
+        });
+      });
+      return;
+    }
+    var d=r&&r.data;
+    onDone(d&&d.votes!=null?d.votes:null);
+  }).catch(function(){toast('网络异常，请重试','error');});
+}
+function bumpQuestionView(id,cur){
+  sb.rpc('bump_question_view',{p_id:id}).then(function(r){
+    if(r&&r.error&&isMissingRpc(r.error)&&cur!=null){
+      sb.from('questions').update({views:(parseInt(cur,10)||0)+1}).eq('id',id).then(function(){});
+    }
+  }).catch(function(){});
+}
+function applyAnswerCount(qid,n){
+  var c=$('#ansCount');if(c)c.textContent=n;
+  (DS.questions||[]).forEach(function(q){if(String(q.id)===String(qid))q.answers_count=n;});
+  if(cache&&cache.q&&String(cache.q.id)===String(qid))cache.q.answers_count=n;
+}
+function syncAnswerCount(qid,shown){
+  /* 新库由触发器自动维护回答数；若 SQL 还没重跑（触发器没建），退回前端补一次 */
+  sb.from('questions').select('answers_count').eq('id',qid).then(function(r2){
+    var row=pickOne(r2);if(r2.error||!row)return;
+    var n=parseInt(row.answers_count,10)||0;
+    if(shown!=null&&n<shown){
+      sb.from('questions').update({answers_count:shown}).eq('id',qid).then(function(r3){
+        applyAnswerCount(qid,r3&&r3.error?n:shown);
+      });
+    }else applyAnswerCount(qid,n);
+  }).catch(function(){});
+}
 function paintPostVote(){
   var b=$('#cmVotePost'),n=$('#cmActLike'),t=$('#cmActLikeText');
   if(!b||curDiscussId==null)return;
@@ -1171,7 +1232,7 @@ function allItems(){
   DS.software.forEach(function(x){list.push({type:'news',id:x.id,title:x.name,summary:x.description||'',cat:x.category||'软件',downloads:x.downloads||0,views:x.views||0,icon:x.icon_url||null,time:x.created_at,raw:x});});
   (DS.announcements||[]).forEach(function(x){list.push({type:'notice',id:x.id,title:cleanTitle(x.title)||'社区公告',summary:textOf(x.content||''),cat:'公告',pinned:!!x.pinned,time:x.created_at,raw:x});});
   list.sort(function(a,b){
-    var ap=(a.type==='notice'&&a.pinned)?1:0,bp=(b.type==='notice'&&b.pinned)?1:0;
+    var ap=((a.type==='notice'||a.type==='qa')&&a.pinned)?1:0,bp=((b.type==='notice'||b.type==='qa')&&b.pinned)?1:0;
     if(ap!==bp)return bp-ap;
     return new Date(b.time||0)-new Date(a.time||0);
   });
@@ -1266,7 +1327,11 @@ function renderFeed(keep){
   if(curCat)list=list.filter(function(x){return (x.cat||'').indexOf(curCat)>=0;});
   if(keyword){var k=keyword.toLowerCase();list=list.filter(function(x){return (x.title+' '+x.summary).toLowerCase().indexOf(k)>=0;});}
   if(curSort==='hot'&&list.length>1){
-    list.sort(function(a,b){return hotScore(b)-hotScore(a)||(new Date(b.time||0)-new Date(a.time||0));});
+    list.sort(function(a,b){
+      var ap=((a.type==='notice'||a.type==='qa')&&a.pinned)?1:0,bp=((b.type==='notice'||b.type==='qa')&&b.pinned)?1:0;
+      if(ap!==bp)return bp-ap;
+      return hotScore(b)-hotScore(a)||(new Date(b.time||0)-new Date(a.time||0));
+    });
   }
   if(!keep||shown<pageSize)shown=pageSize;
   updateResultInfo(list.length);
@@ -1312,14 +1377,11 @@ function bindCards(){
       if(!requireLogin())return;
       var id=btn.dataset.vote;
       if(isVoted('q:'+id)){toast('你已经赞过这个问题了','warning');return;}
-      sb.from('questions').select('votes').eq('id',id).then(function(r){
-        var row=pickOne(r);if(r.error||!row)return;
-        var v=(parseInt(row.votes,10)||0)+1;
-        sb.from('questions').update({votes:v}).eq('id',id).then(function(res2){
-          if(res2.error){toast('点赞失败：'+friendly(res2.error),'error');return;}
-          markVoted('q:'+id);
-          btn.textContent='👍 已赞';btn.classList.add('voted');toast('已点赞');addExp(2);
-        });
+      voteQuestion(id,function(n){
+        markVoted('q:'+id);
+        btn.textContent='👍 已赞';btn.classList.add('voted');
+        toast('已点赞');addExp(2);
+        (DS.questions||[]).forEach(function(q){if(String(q.id)===String(id)&&n!=null)q.votes=n;});
       });
     });
   });
@@ -1561,7 +1623,7 @@ function renderDetail(q,id,isHeal){
   cache.q=q;
   /* 补字重渲染时不丢用户已经写了一半的回答 */
   var ansDraft=(isHeal&&$('#cmAnswerInline'))?$('#cmAnswerInline').innerHTML:'';
-  if(!isHeal)sb.from('questions').update({views:(parseInt(q.views,10)||0)+1}).eq('id',id).then(function(){});
+  if(!isHeal)bumpQuestionView(id,q.views);
   $('#cmListWrap').classList.add('hidden');
   var d=$('#cmDetail');
   d.innerHTML=
@@ -1585,10 +1647,10 @@ function renderDetail(q,id,isHeal){
   $('#cmVoteQ').onclick=function(){
     if(!requireLogin())return;
     if(isVoted('q:'+id)){toast('你已经赞过这个问题了','warning');return;}
-    sb.from('questions').update({votes:(parseInt(q.votes,10)||0)+1}).eq('id',id).then(function(r){
-      if(r.error){toast('点赞失败：'+friendly(r.error),'error');return;}
+    voteQuestion(id,function(n){
       markVoted('q:'+id);
       $('#cmVoteQ').textContent='👍 已赞';$('#cmVoteQ').classList.add('voted');
+      if(n!=null&&cache.q)cache.q.votes=n;
       toast('已点赞');addExp(2);
     });
   };
@@ -1643,11 +1705,10 @@ function sendAnswerInline(qid){
     if(btn){btn.disabled=false;btn.innerHTML=old;}
     if(!ok){toast('发布失败：'+friendly(err),'error');return;}
     ed.innerHTML='';toast('回答已发布，感谢分享');addExp(5);
-    var c=$('#ansCount');if(c)c.textContent=(parseInt(c.textContent,10)||0)+1;
+    var c=$('#ansCount');var shown=c?(parseInt(c.textContent,10)||0)+1:null;
+    if(c)c.textContent=shown;
     loadAnswers(qid);
-    sb.from('questions').select('answers_count').eq('id',qid).then(function(r2){
-      var row=pickOne(r2);if(!r2.error&&row)sb.from('questions').update({answers_count:(parseInt(row.answers_count,10)||0)+1}).eq('id',qid).then(function(){});
-    });
+    syncAnswerCount(qid,shown);
   };
   var sendIt=function(){
     sb.from('answers').insert([{question_id:qid,body:html,votes:0}]).then(function(r){
@@ -1703,14 +1764,9 @@ function loadAnswers(qid){
         if(!requireLogin())return;
         var id=btn.dataset.avote;
         if(isVoted('a:'+id)){toast('你已经赞过这条回答了','warning');return;}
-        sb.from('answers').select('votes').eq('id',id).then(function(r){
-          var row=pickOne(r);if(r.error||!row)return;
-          var v=(parseInt(row.votes,10)||0)+1;
-          sb.from('answers').update({votes:v}).eq('id',id).then(function(res2){
-            if(res2.error)return;
-            markVoted('a:'+id);
-            btn.textContent='👍 已赞';btn.classList.add('voted');
-          });
+        voteAnswer(id,function(){
+          markVoted('a:'+id);
+          btn.textContent='👍 已赞';btn.classList.add('voted');
         });
       };
     });
@@ -1882,10 +1938,9 @@ function bindModals(){
         reset();
         if(r.error){toast('回答失败：'+friendly(r.error),'error');return;}
         closeAnswer();$('#cmAnswerBody').innerHTML='';toast('回答成功！');addExp(5);
-        sb.from('questions').select('answers_count').eq('id',qid).then(function(r2){
-          var row=pickOne(r2);if(!r2.error&&row)sb.from('questions').update({answers_count:(parseInt(row.answers_count,10)||0)+1}).eq('id',qid).then(function(){});
-        });
+        var cq=cache&&cache.q&&String(cache.q.id)===String(qid)?cache.q.answers_count:null;
         loadAnswers(qid);loadAll();
+        syncAnswerCount(qid,cq!=null?((parseInt(cq,10)||0)+1):null);
       }).catch(function(e){reset();toast('回答失败：'+friendly(e),'error');});
     };
     checkContent(clean(body),'answer').then(function(res){

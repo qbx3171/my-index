@@ -554,6 +554,406 @@ $$;
 revoke all on function public.admin_delete_content(text, text) from public;
 grant execute on function public.admin_delete_content(text, text) to authenticated;
 
--- ── 12. 完成 ────────────────────────────────────────────────
+-- ── 12. 置顶 / 加精 / 统计字段保护（只有管理员能动）────────
+-- 实测过：questions / answers 的旧策略允许任何登录用户直接 PATCH / DELETE
+-- 别人的问答，甚至插入时把 is_pinned / is_featured / votes 写成任意值，
+-- 等于普通用户也能「自己置顶」。这里从数据库层彻底堵死：
+--   ① 触发器：非管理员写入时强制清零置顶/加精/票数等字段，更新时不许改
+--   ② 行级安全（restrictive）：只有本人或管理员能改，删除只能管理员
+--   ③ 点赞 / 浏览 / 回答数改走 SECURITY DEFINER 函数或触发器，前端不再直接改统计列
+
+-- 12.1 内容字段保护触发器 ──────────────────────────────────
+create or replace function public.guard_content_fields()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  me      uuid := auth.uid();
+  is_adm  boolean := false;
+  -- 受信任的内部写入（点赞 / 浏览 / 回答数维护函数）会先置这个标记；
+  -- SQL Editor / service_role 里 auth.uid() 为空，也在下面直接放行
+  bypass  boolean := coalesce(current_setting('app.content_guard_bypass', true), '') = 'on';
+begin
+  if bypass or me is null then
+    return new;
+  end if;
+
+  select coalesce(p.is_admin, false) into is_adm
+    from public.profiles p where p.id = me;
+  if coalesce(is_adm, false) then
+    return new;
+  end if;
+
+  if tg_table_name = 'questions' then
+    if tg_op = 'INSERT' then
+      new.is_pinned     := false;
+      new.is_featured   := false;
+      new.votes         := 0;
+      new.vote_base     := 0;
+      new.views         := 0;
+      new.answers_count := 0;
+      new.user_id       := me;
+    else
+      if new.is_pinned     is distinct from old.is_pinned
+         or new.is_featured is distinct from old.is_featured
+         or new.votes       is distinct from old.votes
+         or new.vote_base   is distinct from old.vote_base
+         or new.views       is distinct from old.views
+         or new.answers_count is distinct from old.answers_count
+         or new.user_id     is distinct from old.user_id
+         or new.created_at  is distinct from old.created_at then
+        raise exception '只有管理员可以置顶、加精或修改统计数据' using errcode = '42501';
+      end if;
+    end if;
+
+  elsif tg_table_name = 'answers' then
+    if tg_op = 'INSERT' then
+      new.votes    := 0;
+      new.vote_base := 0;
+      new.user_id  := me;
+    else
+      if new.votes      is distinct from old.votes
+         or new.vote_base is distinct from old.vote_base
+         or new.question_id is distinct from old.question_id
+         or new.user_id   is distinct from old.user_id
+         or new.created_at is distinct from old.created_at then
+        raise exception '只有管理员可以修改回答统计数据' using errcode = '42501';
+      end if;
+    end if;
+
+  elsif tg_table_name = 'software_discussions' then
+    if tg_op = 'INSERT' then
+      new.likes   := 0;
+      new.user_id := me;
+    else
+      if new.likes    is distinct from old.likes
+         or new.user_id is distinct from old.user_id
+         or new.created_at is distinct from old.created_at then
+        raise exception '只有管理员可以修改帖子统计数据' using errcode = '42501';
+      end if;
+    end if;
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_guard_disc on public.software_discussions;
+create trigger trg_guard_disc before insert or update on public.software_discussions
+  for each row execute function public.guard_content_fields();
+
+drop trigger if exists trg_guard_question on public.questions;
+create trigger trg_guard_question before insert or update on public.questions
+  for each row execute function public.guard_content_fields();
+
+drop trigger if exists trg_guard_answer on public.answers;
+create trigger trg_guard_answer before insert or update on public.answers
+  for each row execute function public.guard_content_fields();
+
+-- 12.2 点赞明细表 + 浏览计数（替代前端直接 PATCH 统计列）────
+alter table public.questions add column if not exists vote_base integer;
+alter table public.answers   add column if not exists vote_base integer;
+-- 首次执行时把历史票数记为基数，之后 总票数 = 基数 + 明细表条数（幂等：只填 null 的）
+update public.questions set vote_base = coalesce(votes, 0) where vote_base is null;
+update public.answers   set vote_base = coalesce(votes, 0) where vote_base is null;
+alter table public.questions alter column vote_base set default 0;
+alter table public.answers   alter column vote_base set default 0;
+update public.questions set vote_base = 0 where vote_base is null;
+update public.answers   set vote_base = 0 where vote_base is null;
+
+create table if not exists public.question_votes (
+  question_id uuid        not null references public.questions(id) on delete cascade,
+  user_id     uuid        not null references auth.users(id)       on delete cascade,
+  created_at  timestamptz not null default now(),
+  primary key (question_id, user_id)
+);
+create table if not exists public.answer_votes (
+  answer_id  uuid        not null references public.answers(id) on delete cascade,
+  user_id    uuid        not null references auth.users(id)     on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (answer_id, user_id)
+);
+create index if not exists question_votes_user_idx on public.question_votes (user_id);
+create index if not exists answer_votes_user_idx   on public.answer_votes (user_id);
+
+alter table public.question_votes enable row level security;
+alter table public.answer_votes   enable row level security;
+
+drop policy if exists qv_self_read on public.question_votes;
+create policy qv_self_read on public.question_votes
+  for select to authenticated using (auth.uid() = user_id);
+drop policy if exists av_self_read on public.answer_votes;
+create policy av_self_read on public.answer_votes
+  for select to authenticated using (auth.uid() = user_id);
+
+revoke insert, update, delete on public.question_votes from anon, authenticated;
+revoke insert, update, delete on public.answer_votes   from anon, authenticated;
+
+-- 对齐一次存量票数（幂等）
+update public.questions q
+   set votes = coalesce(q.vote_base, 0) + (select count(*) from public.question_votes v where v.question_id = q.id)
+ where q.votes is distinct from coalesce(q.vote_base, 0) + (select count(*) from public.question_votes v where v.question_id = q.id);
+update public.answers a
+   set votes = coalesce(a.vote_base, 0) + (select count(*) from public.answer_votes v where v.answer_id = a.id)
+ where a.votes is distinct from coalesce(a.vote_base, 0) + (select count(*) from public.answer_votes v where v.answer_id = a.id);
+
+-- 点赞：同一人重复点只算一次，返回 {votes, added, voted}
+create or replace function public.vote_question(p_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  uid uuid := auth.uid();
+  n   integer;
+  base integer;
+  added integer := 0;
+begin
+  if uid is null then
+    raise exception '请先登录后再点赞' using errcode = '28000';
+  end if;
+  select coalesce(vote_base, 0) into base from public.questions where id = p_id;
+  if not found then
+    raise exception '问题不存在或已删除' using errcode = 'P0002';
+  end if;
+
+  insert into public.question_votes (question_id, user_id)
+  values (p_id, uid)
+  on conflict do nothing;
+  get diagnostics added = row_count;
+
+  select count(*) into n from public.question_votes where question_id = p_id;
+  perform set_config('app.content_guard_bypass', 'on', true);
+  update public.questions set votes = base + n where id = p_id;
+  perform set_config('app.content_guard_bypass', 'off', true);
+
+  return jsonb_build_object('votes', base + n, 'added', added > 0, 'voted', true);
+end;
+$$;
+
+create or replace function public.vote_answer(p_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  uid uuid := auth.uid();
+  n   integer;
+  base integer;
+  added integer := 0;
+begin
+  if uid is null then
+    raise exception '请先登录后再点赞' using errcode = '28000';
+  end if;
+  select coalesce(vote_base, 0) into base from public.answers where id = p_id;
+  if not found then
+    raise exception '回答不存在或已删除' using errcode = 'P0002';
+  end if;
+
+  insert into public.answer_votes (answer_id, user_id)
+  values (p_id, uid)
+  on conflict do nothing;
+  get diagnostics added = row_count;
+
+  select count(*) into n from public.answer_votes where answer_id = p_id;
+  perform set_config('app.content_guard_bypass', 'on', true);
+  update public.answers set votes = base + n where id = p_id;
+  perform set_config('app.content_guard_bypass', 'off', true);
+
+  return jsonb_build_object('votes', base + n, 'added', added > 0, 'voted', true);
+end;
+$$;
+
+revoke all on function public.vote_question(uuid) from public;
+grant execute on function public.vote_question(uuid) to authenticated;
+revoke all on function public.vote_answer(uuid) from public;
+grant execute on function public.vote_answer(uuid) to authenticated;
+
+-- 浏览数 +1：只增不改，匿名也可调用（与原逻辑一致：打开详情即计数）
+create or replace function public.bump_question_view(p_id uuid)
+returns integer
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  n integer;
+begin
+  perform set_config('app.content_guard_bypass', 'on', true);
+  update public.questions
+     set views = coalesce(views, 0) + 1
+   where id = p_id
+  returning views into n;
+  perform set_config('app.content_guard_bypass', 'off', true);
+  return coalesce(n, 0);
+end;
+$$;
+
+revoke all on function public.bump_question_view(uuid) from public;
+grant execute on function public.bump_question_view(uuid) to anon, authenticated;
+
+-- 回答数由触发器自动维护（增删回答都同步），不再信任前端直接改
+create or replace function public.sync_answers_count()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  qid uuid;
+begin
+  qid := coalesce(new.question_id, old.question_id);
+  if qid is null then
+    return null;
+  end if;
+  perform set_config('app.content_guard_bypass', 'on', true);
+  update public.questions q
+     set answers_count = (select count(*) from public.answers a where a.question_id = qid)
+   where q.id = qid;
+  perform set_config('app.content_guard_bypass', 'off', true);
+  return null;
+end;
+$$;
+
+drop trigger if exists trg_sync_answers_count on public.answers;
+create trigger trg_sync_answers_count after insert or delete on public.answers
+  for each row execute function public.sync_answers_count();
+
+-- 讨论「赞同」函数同步补上 bypass（原函数在 community-likes-schema.sql 里，
+-- 这里原地覆盖一次，避免被新的字段保护触发器拦住 likes 更新）
+create or replace function public.toggle_discussion_like(p_id bigint)
+returns integer
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  uid uuid := auth.uid();
+  n   integer;
+begin
+  if uid is null then
+    raise exception 'not authenticated' using errcode = '28000';
+  end if;
+  if not exists (select 1 from public.software_discussions where id = p_id) then
+    raise exception 'discussion % not found', p_id using errcode = 'P0002';
+  end if;
+  if exists (select 1 from public.discussion_likes where discussion_id = p_id and user_id = uid) then
+    delete from public.discussion_likes where discussion_id = p_id and user_id = uid;
+  else
+    insert into public.discussion_likes (discussion_id, user_id)
+    values (p_id, uid)
+    on conflict do nothing;
+  end if;
+  select count(*) into n from public.discussion_likes where discussion_id = p_id;
+  perform set_config('app.content_guard_bypass', 'on', true);
+  update public.software_discussions set likes = n where id = p_id;
+  perform set_config('app.content_guard_bypass', 'off', true);
+  return n;
+end;
+$$;
+revoke all on function public.toggle_discussion_like(bigint) from public;
+grant execute on function public.toggle_discussion_like(bigint) to authenticated;
+
+-- 回填一次回答数
+update public.questions q
+   set answers_count = (select count(*) from public.answers a where a.question_id = q.id)
+ where q.answers_count is distinct from (select count(*) from public.answers a where a.question_id = q.id);
+
+-- 12.3 行级安全加固（restrictive 策略与原有策略取「且」，不会误伤读接口）──
+-- 公告：只有管理员能新增 / 修改（含置顶）/ 删除
+drop policy if exists ann_guard_ins on public.announcements;
+create policy ann_guard_ins on public.announcements as restrictive
+  for insert to anon, authenticated
+  with check (exists (select 1 from public.profiles p where p.id = auth.uid() and p.is_admin = true));
+
+drop policy if exists ann_guard_upd on public.announcements;
+create policy ann_guard_upd on public.announcements as restrictive
+  for update to anon, authenticated
+  using      (exists (select 1 from public.profiles p where p.id = auth.uid() and p.is_admin = true))
+  with check (exists (select 1 from public.profiles p where p.id = auth.uid() and p.is_admin = true));
+
+drop policy if exists ann_guard_del on public.announcements;
+create policy ann_guard_del on public.announcements as restrictive
+  for delete to anon, authenticated
+  using (exists (select 1 from public.profiles p where p.id = auth.uid() and p.is_admin = true));
+
+-- 提问：必须登录且只能以自己的身份发布；本人或管理员可改；删除只给管理员
+drop policy if exists q_guard_ins on public.questions;
+create policy q_guard_ins on public.questions as restrictive
+  for insert to anon, authenticated
+  with check (
+    exists (select 1 from public.profiles p where p.id = auth.uid() and p.is_admin = true)
+    or (auth.uid() is not null and user_id = auth.uid())
+  );
+
+drop policy if exists q_guard_upd on public.questions;
+create policy q_guard_upd on public.questions as restrictive
+  for update to anon, authenticated
+  using (
+    exists (select 1 from public.profiles p where p.id = auth.uid() and p.is_admin = true)
+    or (auth.uid() is not null and user_id = auth.uid())
+  )
+  with check (
+    exists (select 1 from public.profiles p where p.id = auth.uid() and p.is_admin = true)
+    or (auth.uid() is not null and user_id = auth.uid())
+  );
+
+drop policy if exists q_guard_del on public.questions;
+create policy q_guard_del on public.questions as restrictive
+  for delete to anon, authenticated
+  using (exists (select 1 from public.profiles p where p.id = auth.uid() and p.is_admin = true));
+
+-- 回答：同上
+drop policy if exists ans_guard_ins on public.answers;
+create policy ans_guard_ins on public.answers as restrictive
+  for insert to anon, authenticated
+  with check (
+    exists (select 1 from public.profiles p where p.id = auth.uid() and p.is_admin = true)
+    or (auth.uid() is not null and user_id = auth.uid())
+  );
+
+drop policy if exists ans_guard_upd on public.answers;
+create policy ans_guard_upd on public.answers as restrictive
+  for update to anon, authenticated
+  using (
+    exists (select 1 from public.profiles p where p.id = auth.uid() and p.is_admin = true)
+    or (auth.uid() is not null and user_id = auth.uid())
+  )
+  with check (
+    exists (select 1 from public.profiles p where p.id = auth.uid() and p.is_admin = true)
+    or (auth.uid() is not null and user_id = auth.uid())
+  );
+
+drop policy if exists ans_guard_del on public.answers;
+create policy ans_guard_del on public.answers as restrictive
+  for delete to anon, authenticated
+  using (exists (select 1 from public.profiles p where p.id = auth.uid() and p.is_admin = true));
+
+-- 讨论帖：只有管理员能改（含点赞列）和删；发布必须本人（默认值 auth.uid() 或前端带的 user_id）
+drop policy if exists disc_guard_ins on public.software_discussions;
+create policy disc_guard_ins on public.software_discussions as restrictive
+  for insert to anon, authenticated
+  with check (
+    exists (select 1 from public.profiles p where p.id = auth.uid() and p.is_admin = true)
+    or (auth.uid() is not null and user_id = auth.uid())
+  );
+
+drop policy if exists disc_guard_upd on public.software_discussions;
+create policy disc_guard_upd on public.software_discussions as restrictive
+  for update to anon, authenticated
+  using (exists (select 1 from public.profiles p where p.id = auth.uid() and p.is_admin = true))
+  with check (exists (select 1 from public.profiles p where p.id = auth.uid() and p.is_admin = true));
+
+drop policy if exists disc_guard_del on public.software_discussions;
+create policy disc_guard_del on public.software_discussions as restrictive
+  for delete to anon, authenticated
+  using (exists (select 1 from public.profiles p where p.id = auth.uid() and p.is_admin = true));
+
+-- ── 13. 完成 ────────────────────────────────────────────────
 -- 验证：select count(*), kind from public.moderation_terms group by kind;
 --       select count(*) from public.content_reports;
+--       select proname from pg_proc where proname in ('vote_question','vote_answer','bump_question_view');

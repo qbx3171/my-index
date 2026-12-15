@@ -1588,7 +1588,8 @@ return (r.data||[]).length;
 },
 async tut(f){if(!supabaseClient)return [];f=f||false;var n=Date.now();if(!f&&this._tu&&n-this._tuT<this._ttl)return this._tu;try{var r=await this._heal(function(){return supabaseClient.from('tutorials').select('*').order('created_at',{ascending:false});},4);if(r.error)return this._tu||[];var rows=r.data||[];var _dirty=rows.some(function(row){return this._deepFfd(row);},this);if(_dirty){for(var _i=0;_i<rows.length;_i++)rows[_i]=await this._healRowWithMasters(rows[_i],'tut');}this._tu=rows;this._tuT=n;return this._tu;}catch(e){return this._tu||[];}},
 async delTut(id){if(!supabaseClient)throw new Error('客户端未初始化');var r=await this._t(supabaseClient.from('tutorials').delete().eq('id',id).select('id'));if(r.error)throw r.error;if(!r.data||r.data.length===0)throw new Error('删除失败或权限不足');this._tu=null;},
-async q(f){if(!supabaseClient)return [];f=f||false;var n=Date.now();if(!f&&this._qu&&n-this._quT<this._ttl)return this._qu;try{var r=await this._t(supabaseClient.from('questions').select('*').order('created_at',{ascending:false}));if(r.error)return this._qu||[];this._qu=r.data||[];this._quT=n;return this._qu;}catch(e){return this._qu||[];}},
+async q(f){if(!supabaseClient)return [];f=f||false;var n=Date.now();if(!f&&this._qu&&n-this._quT<this._ttl)return this._qu;try{var r=await this._t(supabaseClient.from('questions').select('*').order('is_pinned',{ascending:false}).order('created_at',{ascending:false}));if(r.error)return this._qu||[];this._qu=r.data||[];this._quT=n;return this._qu;}catch(e){return this._qu||[];}},
+async updQ(id,u){if(!supabaseClient)throw new Error('客户端未初始化');var r=await this._t(supabaseClient.from('questions').update(u).eq('id',id).select('id'));if(r.error)throw r.error;if(!r.data||!r.data.length)throw new Error('更新失败或权限不足');this._qu=null;return r.data[0];},
 async delQ(id){if(!supabaseClient)throw new Error('客户端未初始化');var r1=await this._t(supabaseClient.from('answers').delete().eq('question_id',id));if(r1.error)throw r1.error;var r2=await this._t(supabaseClient.from('questions').delete().eq('id',id).select('id'));if(r2.error)throw r2.error;if(!r2.data||r2.data.length===0)throw new Error('删除失败或权限不足');this._qu=null;this._an=null;},
 /* ── 社区：公告(announcements) 与 讨论(software_discussions) ── */
 async announcement(f){if(!supabaseClient)return [];f=f||false;var n=Date.now();if(!f&&this._ann&&n-this._annT<this._ttl)return this._ann;try{var _af=0;var r=await this._heal(function(){var cols=(_af++%2)?'id,title,content,pinned,created_at':'created_at,pinned,content,title,id';return supabaseClient.from('announcements').select(cols).order('pinned',{ascending:false}).order('created_at',{ascending:false});},4);if(r.error){this._annErr=r.error;return this._ann||[];}this._annErr=null;this._ann=r.data||[];this._annT=n;return this._ann;}catch(e){return this._ann||[];}},
@@ -3906,7 +3907,7 @@ document.body.appendChild(ov);
 ov.querySelectorAll('.ann-x').forEach(function(x){x.addEventListener('click',function(){ov.remove();});});
 ov.addEventListener('click',function(e){if(e.target===ov)ov.remove();});
 var box=ov.querySelector('#modSqlBox');
-fetch('/seo/community-moderation-schema.sql?v=2').then(function(r){return r.text();}).then(function(t){
+fetch('/seo/community-moderation-schema.sql?v=3').then(function(r){return r.text();}).then(function(t){
 box.value=t;
 }).catch(function(){box.value='-- 读取失败，请直接打开仓库里的 seo/community-moderation-schema.sql 复制';});
 ov.querySelector('#modSqlCopy').addEventListener('click',function(){
@@ -4285,18 +4286,21 @@ h+='<select id="qaFilter"><option value="all" '+(this._qaF==='all'?'selected':''
 for(var ci=0;ci<allC.length;ci++)h+='<option value="'+escapeAttr(allC[ci])+'" '+(allC[ci]===this._qaF?'selected':'')+'>'+escapeHTML(allC[ci])+'</option>';
 h+='</select>';
 h+='<div class="btn-group"><button class="btn btn-sm btn-outline" id="qaRefresh">⟳ 刷新</button><span class="selected-info">共 '+total+' 条</span></div></div>';
-h+='<div class="table-wrap"><table><thead><tr><th>问题</th><th>分类</th><th>👍 投票</th><th>💬 回答</th><th>创建时间</th><th style="width:180px;">操作</th></tr></thead><tbody>';
+h+='<div class="table-wrap"><table><thead><tr><th>问题</th><th>分类</th><th>👍 投票</th><th>💬 回答</th><th>创建时间</th><th style="width:280px;">操作</th></tr></thead><tbody>';
 if(pi.length===0)h+='<tr class="empty-row"><td colspan="6">暂无问题</td></tr>';
 else{
 for(var k=0;k<pi.length;k++){
 var q=pi[k];
+var qbadge='';
+if(q.is_pinned)qbadge+='<span style="display:inline-block;margin-right:6px;padding:1px 6px;border-radius:5px;background:rgba(255,77,109,.12);color:#e5484d;font-size:.68rem;font-weight:600;">📌 置顶</span>';
+if(q.is_featured)qbadge+='<span style="display:inline-block;margin-right:6px;padding:1px 6px;border-radius:5px;background:rgba(255,170,0,.14);color:#c47f00;font-size:.68rem;font-weight:600;">⭐ 精华</span>';
 h+='<tr class="clickable" data-id="'+escapeAttr(q.id)+'">';
-h+='<td data-label="问题"><strong>'+escapeHTML(q.title||'')+'</strong></td>';
+h+='<td data-label="问题">'+qbadge+'<strong>'+escapeHTML(q.title||'')+'</strong></td>';
 h+='<td data-label="分类">'+escapeHTML(q.category||'')+'</td>';
 h+='<td data-label="投票">👍 '+(q.votes||0)+'</td>';
 h+='<td data-label="回答">'+(ansCount[q.id]||0)+'</td>';
 h+='<td data-label="创建时间" style="font-size:.7rem;">'+timeAgo(q.created_at)+'</td>';
-h+='<td data-label="操作"><div class="actions"><button class="view-btn" data-id="'+escapeAttr(q.id)+'">查看</button><button class="del-btn" data-id="'+escapeAttr(q.id)+'">删除</button></div></td></tr>';
+h+='<td data-label="操作"><div class="actions"><button class="edit-btn qa-pin" data-id="'+escapeAttr(q.id)+'" data-pin="'+(q.is_pinned?'0':'1')+'">'+(q.is_pinned?'取消置顶':'置顶')+'</button><button class="edit-btn qa-feat" data-id="'+escapeAttr(q.id)+'" data-feat="'+(q.is_featured?'0':'1')+'">'+(q.is_featured?'取消精华':'精华')+'</button><button class="view-btn" data-id="'+escapeAttr(q.id)+'">查看</button><button class="del-btn" data-id="'+escapeAttr(q.id)+'">删除</button></div></td></tr>';
 }
 }
 h+='</tbody></table></div>';
@@ -4317,6 +4321,8 @@ var rb=c.querySelector('#qaRefresh');
 if(rb)rb.addEventListener('click',function(){Promise.all([DB.q(true),DB.an(true)]).then(function(r){self._qs=r[0];self._ans=r[1];self.renderQA(c);toast('已刷新');});});
 c.querySelectorAll('tr.clickable').forEach(function(tr){tr.addEventListener('click',function(e){if(e.target.closest('button'))return;self.showQDetail(this.dataset.id);});});
 c.querySelectorAll('.view-btn').forEach(function(b){b.addEventListener('click',function(e){e.stopPropagation();self.showQDetail(this.dataset.id);});});
+c.querySelectorAll('.qa-pin').forEach(function(b){b.addEventListener('click',async function(e){e.stopPropagation();var id=this.dataset.id,want=this.dataset.pin==='1';if(this.disabled)return;this.disabled=true;try{await DB.updQ(id,{is_pinned:want});DB.addLog(want?'置顶问题':'取消置顶问题','ID: '+shortId(id));toast(want?'已置顶，社区页问答将排在前面':'已取消置顶');Promise.all([DB.q(true),DB.an(true)]).then(function(r){self._qs=r[0];self._ans=r[1];self.renderQA(c);});}catch(err){toast('操作失败：'+(err.message||'权限不足'),'error');this.disabled=false;}});});
+c.querySelectorAll('.qa-feat').forEach(function(b){b.addEventListener('click',async function(e){e.stopPropagation();var id=this.dataset.id,want=this.dataset.feat==='1';if(this.disabled)return;this.disabled=true;try{await DB.updQ(id,{is_featured:want});DB.addLog(want?'设为精华问题':'取消精华问题','ID: '+shortId(id));toast(want?'已设为精华':'已取消精华');Promise.all([DB.q(true),DB.an(true)]).then(function(r){self._qs=r[0];self._ans=r[1];self.renderQA(c);});}catch(err){toast('操作失败：'+(err.message||'权限不足'),'error');this.disabled=false;}});});
 c.querySelectorAll('.del-btn').forEach(function(b){b.addEventListener('click',async function(e){e.stopPropagation();var btn=this;var id=btn.dataset.id;if(!(await uiConfirm('确定要删除这个问题及其所有回答吗？',{title:'删除问题',icon:'🗑',danger:true,okText:'删除'})))return;btn.disabled=true;btn.textContent='处理中...';DB.delQ(id).then(function(){DB.addLog('删除问题','ID: '+shortId(id));toast('已删除');Promise.all([DB.q(true),DB.an(true)]).then(function(r){self._qs=r[0];self._ans=r[1];self.renderQA(c);});}).catch(function(e){toast('删除失败: '+(e.message||''),'error');btn.disabled=false;btn.textContent='删除';});});});
 c.querySelectorAll('.qa-page-btn').forEach(function(b){b.addEventListener('click',function(){var p=this.dataset.page;var t=Math.ceil(self._getFilteredQ().length/self._ps)||1;if(p==='prev'){if(self._page>1)self._page--;}else if(p==='next'){if(self._page<t)self._page++;}else self._page=parseInt(p);self.renderQA(c);});});
 },
