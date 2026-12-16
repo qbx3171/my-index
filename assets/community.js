@@ -1219,15 +1219,58 @@ function sendReply(){
     sendIt();
   });
 }
+/* ---------- 顶部统计：实时取自数据库（不再使用写死的成员基数） ---------- */
+var STAT_LIVE={tut:null,q:null,dis:null,members:null};
+function statSet(id,v){var el=$(id);if(el)el.textContent=v;}
+function applyLiveStats(){
+  var s=STAT_LIVE;
+  if(s.tut!=null){statSet('#statTut',s.tut);statSet('#qTut',s.tut+' 篇精选');}
+  if(s.q!=null){statSet('#statQ',s.q);statSet('#qQa',s.q+' 个提问');}
+  if(s.dis!=null){statSet('#statDis',s.dis);statSet('#qDis',s.dis+' 条讨论');}
+  if(s.members!=null)statSet('#statMembers',s.members);
+}
+/* 只取 id 列做计数：避免长文本走代理时的 U+FFFD 乱码，也把传输量压到最小 */
+function statCount(table,extra){
+  var u=BASE+'/rest/v1/'+table+'?select=id'+(extra||'');
+  return fetch(u,{headers:{apikey:KEY,Authorization:'Bearer '+KEY},cache:'no-store'}).then(function(r){
+    return r.ok?r.json():null;
+  }).then(function(j){return Array.isArray(j)?j.length:null;}).catch(function(){return null;});
+}
+function refreshLiveStats(force){
+  var now=Date.now();
+  if(!force&&now-(refreshLiveStats._t||0)<10000)return Promise.resolve();
+  refreshLiveStats._t=now;
+  return Promise.all([
+    statCount('tutorials'),
+    statCount('questions'),
+    statCount('software_discussions','&parent_id=is.null'), // 讨论只算主帖，跟帖不算
+    statCount('profiles')                                   // 真实注册成员数
+  ]).then(function(n){
+    if(n[0]!=null)STAT_LIVE.tut=n[0];
+    if(n[1]!=null)STAT_LIVE.q=n[1];
+    if(n[2]!=null)STAT_LIVE.dis=n[2];
+    if(n[3]!=null)STAT_LIVE.members=n[3];
+    applyLiveStats();
+  });
+}
+function startLiveStats(){
+  refreshLiveStats(true);
+  setInterval(function(){if(!document.hidden)refreshLiveStats();},60000);
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)refreshLiveStats(true);});
+  window.addEventListener('focus',function(){refreshLiveStats();});
+}
 function updateStats(){
-  var set=function(id,v){var el=$(id);if(el)el.textContent=v;};
+  var set=statSet;
   set('#statTut',DS.tutorials.length);set('#statQ',DS.questions.length);set('#statDis',DS.discussions.length);
   set('#qTut',DS.tutorials.length+' 篇精选');set('#qQa',DS.questions.length+' 个提问');set('#qDis',DS.discussions.length+' 条讨论');
   var members=new Set();
   DS.questions.forEach(function(x){if(x.user_id)members.add(x.user_id);});
   DS.discussions.forEach(function(x){if(x.user_id)members.add(x.user_id);});
-  // 真实注册用户数无法从匿名只读接口取得，展示站点基数为社区氛围兜底
-  set('#statMembers',128+members.size);
+  DS.replies.forEach(function(x){if(x&&x.user_id)members.add(x.user_id);});
+  // 实时值未到之前，用内容里出现的用户数兜底；到达后用 profiles 表真实成员数覆盖
+  set('#statMembers',STAT_LIVE.members!=null?STAT_LIVE.members:members.size);
+  applyLiveStats();          // 防止后台治愈重绘把数字改回缓存值
+  refreshLiveStats();        // 发帖/回答/回复后 loadAll 会走到这里，数字立即跟上
 }
 
 /* 统一条目模型 */
@@ -2076,5 +2119,5 @@ function flash(){
   }catch(e){}
 }
 
-applyTheme();bindTheme();bindModals();bindNav();bindCheckin();renderCheckin();bindGlobal();initMediaUI();initSb();applyFeedFromUrl();flash();
+applyTheme();bindTheme();bindModals();bindNav();bindCheckin();renderCheckin();bindGlobal();initMediaUI();initSb();applyFeedFromUrl();flash();startLiveStats();
 })();
