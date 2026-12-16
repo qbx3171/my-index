@@ -353,9 +353,9 @@ function detailDesc(t, col) {
 // 注意：hub 列表页不要加任何描述导语/段落（用户 2026-11-04 明确要求，靠卡片+分类页对比表保文字量）。
 
 export function renderAiHub(collections, byCollection) {
-  const title = "AI工具集 - 精选AI工具合集导航 | 乐哲软件";
+  const title = "AI工具集大全 - 免费AI工具导航推荐2026 | 乐哲软件";
   const desc =
-    "乐哲软件 AI 工具集：按使用场景整理的 AI 工具合集，每个工具集独立成页，涵盖 AI 对话、写作、绘画图像、视频音频、编程开发、办公效率等方向，逐个标注收费模式与适用人群，持续增补更新，找 AI 工具收藏这一页就够了。";
+    "AI工具集大全，收录ChatGPT等热门免费AI工具，按AI对话、写作、绘画图像、视频音频、编程开发、办公效率等场景分类整理，逐个标注收费模式与适用人群，帮你快速找到好用的工具。精选AI工具导航，持续增补更新，找AI工具收藏这一页就够了。";
   const canonical = `${SITE}/ai/index.html`;
   const hasContent = collections.length > 0;
 
