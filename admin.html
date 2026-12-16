@@ -2337,7 +2337,7 @@ aiRenderTools:function(){var self=this,p=document.getElementById('aiPaneTool');i
  this.aiToolLoad(cur);
 },
 aiToolLoad:function(cid){var self=this,rows=document.getElementById('aiToolRows');if(!rows)return;
- supabaseClient.from('ai_tools').select('*').eq('collection_id',cid).order('sort',{ascending:true}).order('created_at',{ascending:true}).then(function(r){
+ self._heal(function(){return supabaseClient.from('ai_tools').select('*').eq('collection_id',cid).order('sort',{ascending:true}).order('created_at',{ascending:true});},4).then(function(r){
   if(r.error){rows.innerHTML='<div class="ai-adm-empty" style="color:#c0392b;">读取失败：'+escapeHTML(r.error.message)+'</div>';return;}
   var list=r.data||[];
   var cnt=document.getElementById('aiToolCnt2');if(cnt)cnt.textContent='('+list.length+')';

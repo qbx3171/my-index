@@ -109,13 +109,17 @@
     return fb(item.name, cls);
   }
 
+  /* ---------------- 分类图标/名称（与静态页 ai-section.mjs 成对） ---------------- */
+  function catName(name) { return String(name || '').replace(/^Ai\b/i, 'AI'); }
+
   /* ---------------- 渲染（与静态页同结构） ---------------- */
   function card(t) {
     var href = detailUrl(t);
     var attrs = href ? ' href="' + href + '"' : ' href="#" data-ai-live="' + esc(t.id) + '"';
     return '<a class="ai-card"' + attrs + ' title="' + esc(t.summary || t.name) + '">' +
       cover(t, 'ai-cover') +
-      '<span class="ai-card-main"><span class="ai-card-name">' + esc(t.name) + '</span>' +
+      '<span class="ai-card-main"><span class="ai-card-name">' + esc(t.name) +
+      (t._isNew ? '<span class="ai-new-badge">新</span>' : '') + '</span>' +
       '<span class="ai-card-summary">' + esc(t.summary || '') + '</span></span></a>';
   }
   /* 分区图标：与 ai-section.mjs 的 secIcon() 成对，线性 SVG + 淡色圆角底 */
@@ -126,24 +130,68 @@
     [/yinyue|yinpin|music|audio/, ['#e67e22', 'rgba(230,126,34,.10)', '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>']],
     [/duihua|chat|bot|zhushou|对话|助手/, ['#0a8f4d', 'rgba(16,163,74,.10)', '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8Z"/>']],
     [/code|dev|biancheng|kaifa|编程|开发/, ['#16a085', 'rgba(22,160,133,.10)', '<path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/>']],
-    [/bangong|office|xiaolv|办公|效率/, ['#d98b00', 'rgba(240,160,0,.10)', '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>']]
+    [/bangong|office|xiaolv|办公|效率/, ['#d98b00', 'rgba(240,160,0,.10)', '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>']],
+    [/sheji|design|设计/, ['#e84393', 'rgba(232,67,147,.09)', '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5a4.5 4.5 0 1 0 0 7"/><path d="M12 3v18"/>']],
+    [/tuwen|图文|文档|ppt|word/, ['#0aa6a6', 'rgba(10,166,166,.10)', '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/>']],
+    [/new|上新/, ['#ff6a3d', '#fff1e8', '<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6 7.7 7.7M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/><circle cx="12" cy="12" r="3.2"/>']]
   ];
   var SEC_ICON_DEFAULT = ['#0b66f0', 'rgba(11,102,240,.09)', '<path d="m12 3 1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3Z"/>'];
-  function secIcon(slug) {
+  function secIcon(slug, lg) {
     var s = String(slug || '').toLowerCase(), ico = null;
     for (var i = 0; i < SEC_ICONS.length; i++) if (SEC_ICONS[i][0].test(s)) { ico = SEC_ICONS[i][1]; break; }
     if (!ico) ico = SEC_ICON_DEFAULT;
-    return '<span class="ai-sec-ico" style="color:' + ico[0] + ';background:' + ico[1] + '">' +
+    return '<span class="ai-sec-ico' + (lg ? ' lg' : '') + '" style="color:' + ico[0] + ';background:' + ico[1] + '">' +
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ico[2] + '</svg></span>';
   }
   function section(c, tools) {
     if (!tools.length) return '';
     var hasPage = !!(CFG.pages && CFG.pages[c.slug]);
-    var shown = hasPage ? tools.slice(0, 12) : tools;
+    var more = hasPage ? '<a class="ai-sec-more" href="/ai/' + esc(c.slug) + '.html">查看更多 »</a>' : '';
     return '<section class="ai-sec" id="' + esc(c.slug) + '">' +
-      '<div class="ai-sec-head">' + secIcon(c.slug) + '<h2>' + esc(c.name) + '</h2>' +
-      (hasPage ? '<a class="ai-sec-more" href="/ai/' + esc(c.slug) + '.html">查看更多 ›</a>' : '') +
-      '</div><div class="ai-cards">' + shown.map(card).join('') + '</div></section>';
+      '<div class="ai-sec-head">' + secIcon(c.slug) +
+      '<h2>' + esc(catName(c.name)) + '</h2>' + more +
+      '</div><div class="ai-cards">' + tools.map(card).join('') + '</div></section>';
+  }
+  function localDay(d) {
+    d = d || new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function dayOf(t) {
+    if (t.added_on) return String(t.added_on).slice(0, 10);
+    if (t.created_at) { var d = new Date(t.created_at); if (!isNaN(d.getTime())) return localDay(d); }
+    return '';
+  }
+  var QUICK_ENTRIES = [
+    { slug: 'ai-xiezuo', tone: 'blue' },
+    { slug: 'photo', tone: 'green' },
+    { slug: 'ai-shiping', tone: 'pink' },
+    { slug: 'ai-biancheng', tone: 'purple' },
+    { slug: 'ai-chat', tone: 'cyan' },
+    { slug: 'ai-bangong', tone: 'orange' }
+  ];
+  function hubInner() {
+    var day = CFG.freshDay || localDay(new Date());
+    var recent = state.tools.filter(function (t) { return dayOf(t) === day; });
+    var total = state.tools.length;
+    var hero = '<section class="ai-hero">' +
+      '<h1 class="ai-hero-mark"><span class="ai-hero-logo" aria-hidden="true">乐</span> AI工具集</h1>' +
+      '<p class="ai-hero-sub">发现好用的 AI 工具 · 每天更新 · 国内外精选收录</p>' +
+      '<div class="ai-hero-tabs"><span class="on">全部工具</span><span>常用</span><span>最新收录</span></div>' +
+      '<div class="ai-hero-search"><input id="aiSearch" class="ai-hero-input" type="search" placeholder="搜索 AI 工具名称或用途，如：写作、绘画、编程" autocomplete="off" aria-label="搜索AI工具"><span class="ai-hero-search-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span></div>' +
+      '<div class="ai-hero-search-tip">收录 <b>' + total + '</b> 款工具 · <b>' + state.cols.length + '</b> 个分类 · 今日上新 <b>' + recent.length + '</b> 款</div>' +
+      '</section>';
+    var quickList = QUICK_ENTRIES.filter(function (q) { return (state.byCol[q.slug] || []).length; });
+    var quick = quickList.length ? '<div class="ai-quick">' + quickList.map(function (q) {
+      var col = null;
+      for (var i = 0; i < state.cols.length; i++) if (state.cols[i].slug === q.slug) col = state.cols[i];
+      var nm = col ? catName(col.name) : q.slug;
+      return '<a class="ai-quick-card q-' + q.tone + '" href="#' + esc(q.slug) + '">' + secIcon(q.slug, true) + '<b>' + esc(nm) + '</b></a>';
+    }).join('') + '</div>' : '';
+    var latest = recent.length
+      ? '<section class="ai-sec ai-latest" id="aiLatest"><div class="ai-sec-head">' + secIcon('new') + '<h2>今日上新</h2><span class="ai-sec-meta">' + esc(day) + ' · 全部 ' + recent.length + ' 款</span></div><div class="ai-cards">' + recent.map(card).join('') + '</div></section>'
+      : '';
+    var secs = state.cols.map(function (c) { return section(c, state.byCol[c.slug] || []); }).join('');
+    return hero + quick + latest + secs;
   }
   function compare(col, tools) {
     if (!tools.length) return '';
@@ -303,7 +351,7 @@
     var active = (path.match(/^\/ai\/([a-z0-9-]+)\.html$/) || [])[1] || '';
 
     var hub = document.getElementById('aiHubBody');
-    if (hub) hub.innerHTML = state.cols.map(function (c) { return section(c, state.byCol[c.slug] || []); }).join('');
+    if (hub) hub.innerHTML = hubInner();
 
     var cards = document.getElementById('aiColCards');
     if (cards) {
@@ -330,7 +378,7 @@
   // 列表只取卡片要用的短字段；intro/screenshots 这类长文本按需单独取（见文件头注释）
   Promise.all([
     pull('ai_collections?select=id,slug,name,description,logo,icon,sort,is_published&order=sort.asc,created_at.asc'),
-    pull('ai_tools?select=id,collection_id,name,url,summary,tags,pricing,sort,slug,is_published,logo,icon&order=sort.asc,created_at.asc')
+    pull('ai_tools?select=id,collection_id,name,url,summary,tags,pricing,sort,slug,is_published,logo,icon,created_at&order=sort.asc,created_at.asc')
   ]).then(function (r) {
     if (!r[0] || !r[1]) return; // 拉不动就保留静态页，不影响阅读
     var cols = r[0].rows.filter(function (c) { return c.is_published !== false && c.slug && c.name; })
@@ -362,6 +410,8 @@
     cols.forEach(function (c) {
       state.byCol[c.slug].sort(function (a, b) { return (a.sort || 0) - (b.sort || 0); });
     });
+    var freshDay = localDay(new Date());
+    tools.forEach(function (t) { t._isNew = dayOf(t) === freshDay; });
 
     var now = sig(cols, tools);
     window.__AI_LIVE_SIG__ = now; // 自检：与页面 CFG.sig 相等说明静态页已是最新

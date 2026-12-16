@@ -8,16 +8,22 @@
 // 用法：
 //   node seo/ai-daily-add.mjs               随机取 1-5 款（国内外搭配）→ 抓 logo/介绍/截图 → 双写
 //   node seo/ai-daily-add.mjs --count 3     指定取 3 款（1-5）
+//   node seo/ai-daily-add.mjs --names "秘塔写作猫,通义万相"  指定工具名（逗号分隔）
+//   node seo/ai-daily-add.mjs --per-collection             每个类目各取 1 款
 //   node seo/ai-daily-add.mjs --no-shot     跳过官网截图（跨境站点超时快跑）
 //   node seo/ai-daily-add.mjs --dry         只预览，不写文件、不入库
 // 官网抓取：og:image / apple-touch-icon / link[rel=icon] 作 logo；meta description 作介绍；
 //   Playwright 打开官网首屏截图存 assets/ai-shots/<md5>.jpg。抓取失败/地区限制一律兜底，不中断。
+// 候选来源（2026-12-16 起）：优先实时抓取参考站 ai-bot.cn 的分类工具列表（只取工具名 + 官网链接，
+//   不复制对方简介；介绍用官网 meta description 或自写兜底句），抓取失败退回缓存 seo/ai-bot-pool.json，
+//   再并上本地候选池 seo/ai-daily-pool.json（补 AI图文 等参考站没有单独分类的类目）。
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 
 const ROOT = process.cwd();
 const POOL = join(ROOT, "seo", "ai-daily-pool.json");
+const BOT_CACHE = join(ROOT, "seo", "ai-bot-pool.json");
 const EXTRA = join(ROOT, "seo", "ai-daily-extra.json");
 const AUTH = join(ROOT, "seo", "supabase-admin-auth.txt"); // 本机私有：第一行邮箱，第二行密码
 const SHOT_DIR = join(ROOT, "assets", "ai-shots");
@@ -27,6 +33,9 @@ const DRY = ARGS.includes("--dry");
 const NO_SHOT = ARGS.includes("--no-shot");
 const ci = ARGS.indexOf("--count");
 const FIXED_COUNT = ci > -1 ? Math.max(1, Math.min(5, parseInt(ARGS[ci + 1], 10) || 1)) : 0;
+const ni = ARGS.indexOf("--names");
+const FIXED_NAMES = ni > -1 ? new Set(String(ARGS[ni + 1] || "").split(/[,，]/).map((s) => s.trim()).filter(Boolean)) : null;
+const PER_COLLECTION = ARGS.includes("--per-collection");
 
 function creds() {
   const h = readFileSync(join(ROOT, "index.html"), "utf8");
@@ -136,8 +145,60 @@ async function grabShot(page, url) {
   }
 }
 
+// 自写兜底介绍（绝不复制参考站简介；参考站只有工具名和官网链接进入候选池）
+const CAT_LABEL = {
+  "ai-xiezuo": "AI 写作", photo: "AI 图像", "ai-shiping": "AI 视频与音频", "ai-bangong": "AI 办公",
+  "ai-chat": "AI 对话与搜索", "ai-biancheng": "AI 编程", "ai-sheji": "AI 设计", "ai-tuwen": "AI 图文",
+};
+function fallbackNote(name, slug) {
+  const cat = CAT_LABEL[slug] || "AI";
+  return `${name} 是一款面向${cat}场景的在线工具，可直接在官网体验，适合需要该方向能力的用户收藏备用。`;
+}
+// 去重用的 URL 归一化：去协议差异、末尾斜杠、跟踪参数、大小写
+function normUrl(u) {
+  try {
+    const x = new URL(String(u || "").trim());
+    for (const k of [...x.searchParams.keys()]) if (/^(utm_|ref$|aff|from$|source$|spm|share|invite|cg_|cgv$)/i.test(k)) x.searchParams.delete(k);
+    return (x.hostname + x.pathname + (x.search || "")).replace(/\/+$/, "").toLowerCase();
+  } catch { return String(u || "").trim().toLowerCase().replace(/\/+$/, ""); }
+}
+function normName(n) { return String(n || "").trim().toLowerCase(); }
+
+// 候选池：实时 ai-bot.cn → 缓存 ai-bot-pool.json → 本地 ai-daily-pool.json 合并
+async function loadPool() {
+  let remote = [];
+  try {
+    const mod = await import("./ai-bot-source.mjs");
+    const r = await mod.fetchAiBotPool({ log: false });
+    remote = r.pool || [];
+    console.log(`参考站 ai-bot.cn：实时抓到 ${remote.length} 款候选（页面成功 ${r.pagesOk} / 失败 ${r.pagesFail}）`);
+  } catch (e) {
+    console.warn("⚠ 实时抓取 ai-bot.cn 失败，改用缓存：", e.message.slice(0, 80));
+  }
+  if (!remote.length) {
+    try {
+      const c = JSON.parse(readFileSync(BOT_CACHE, "utf8"));
+      remote = Array.isArray(c.pool) ? c.pool : [];
+      console.log(`参考站 ai-bot.cn：读取缓存 ${remote.length} 款候选（${c.fetched_at || "未知时间"}）`);
+    } catch { console.warn("⚠ 无 ai-bot.cn 缓存，退回本地候选池"); }
+  }
+  let local = [];
+  try { local = JSON.parse(readFileSync(POOL, "utf8")).pool || []; } catch {}
+  const seen = new Set();
+  const pool = [];
+  for (const p of [...remote, ...local]) {
+    if (!p || !p.name || !p.url || !p.category_slug) continue;
+    const k = normUrl(p.url);
+    if (seen.has(k)) continue;
+    seen.add(k);
+    pool.push({ ...p, note: p.note || fallbackNote(p.name, p.category_slug) });
+  }
+  console.log(`候选池合并：参考站 ${remote.length} + 本地 ${local.length} → 去重后 ${pool.length} 款`);
+  return pool;
+}
+
 (async () => {
-  const pool = JSON.parse(readFileSync(POOL, "utf8")).pool || [];
+  const pool = await loadPool();
   const extra = JSON.parse(readFileSync(EXTRA, "utf8"));
   if (!Array.isArray(extra.tools)) extra.tools = [];
 
@@ -147,23 +208,45 @@ async function grabShot(page, url) {
     const { U, K } = creds();
     const r = await fetch(`${U}/rest/v1/ai_tools?select=name,url`, { headers: { apikey: K, Authorization: `Bearer ${K}` } });
     const rows = await r.json();
-    if (Array.isArray(rows)) rows.forEach((x) => { libUrls.add(String(x.url || "").trim()); libNames.add(String(x.name || "").trim()); });
+    if (Array.isArray(rows)) rows.forEach((x) => { libUrls.add(normUrl(x.url)); libNames.add(normName(x.name)); });
   } catch (e) {
     console.warn("⚠ 读取库内工具去重失败（继续用本地去重）：", e.message);
   }
-  const addedUrls = new Set(extra.tools.map((t) => String(t.url || "").trim()));
-  const addedNames = new Set(extra.tools.map((t) => String(t.name || "").trim()));
+  const addedUrls = new Set(extra.tools.map((t) => normUrl(t.url)));
+  const addedNames = new Set(extra.tools.map((t) => normName(t.name)));
   const remaining = pool.filter((p) =>
-    !addedUrls.has(String(p.url).trim()) && !addedNames.has(String(p.name).trim()) &&
-    !libUrls.has(String(p.url).trim()) && !libNames.has(String(p.name).trim())
+    !addedUrls.has(normUrl(p.url)) && !addedNames.has(normName(p.name)) &&
+    !libUrls.has(normUrl(p.url)) && !libNames.has(normName(p.name))
   );
   if (!remaining.length) {
     console.log("候选池已全部启用（或均已收录），无新工具可加。");
     process.exit(0);
   }
 
-  const count = FIXED_COUNT || (1 + Math.floor(Math.random() * 5));
-  const picked = pickMixed(remaining, count);
+  let picked;
+  if (FIXED_NAMES) {
+    // 指定工具：保持候选池顺序，忽略已收录/已在 extra 里的项
+    picked = remaining.filter((p) => FIXED_NAMES.has(p.name));
+    const missing = [...FIXED_NAMES].filter((n) => !picked.some((p) => p.name === n));
+    if (missing.length) console.warn(`⚠ 指定工具未在可补候选池中（可能已收录）：${missing.join("、")}`);
+  } else if (PER_COLLECTION) {
+    // 每个类目各取 1 款：类目按 slug 排序，国内/国外按类目序号交替优先，保证整体搭配
+    const groups = new Map();
+    for (const p of remaining) {
+      if (!groups.has(p.category_slug)) groups.set(p.category_slug, []);
+      groups.get(p.category_slug).push(p);
+    }
+    picked = [...groups.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, g], i) => {
+      const preferCn = i % 2 === 0;
+      const cn = shuffle(g.filter((p) => p.region === "cn"));
+      const global = shuffle(g.filter((p) => p.region !== "cn"));
+      return (preferCn ? (cn[0] || global[0]) : (global[0] || cn[0])) || null;
+    }).filter(Boolean);
+  } else {
+    const count = FIXED_COUNT || (1 + Math.floor(Math.random() * 5));
+    picked = pickMixed(remaining, count);
+  }
+  if (!picked.length) { console.log("没有可添加的工具（指定名称可能已收录）。"); process.exit(0); }
   console.log(`本次取 ${picked.length} 款（国内 ${picked.filter((p) => p.region === "cn").length} / 国外 ${picked.filter((p) => p.region !== "cn").length}）：`);
 
   // 可选：Playwright 截图（一次启动复用给多款）

@@ -15,7 +15,7 @@ let _aiCssCache = "";
 function aiCss() {
   if (!_aiCssCache) {
     const ver = createHash("md5").update(AI_STYLESHEET).digest("hex").slice(0, 8);
-    _aiCssCache = `\n<link rel="stylesheet" href="${SITE}/ai/ai.css?v=${ver}">`;
+    _aiCssCache = `\n<link rel="stylesheet" href="/ai/ai.css?v=${ver}">`;
   }
   return _aiCssCache;
 }
@@ -207,12 +207,28 @@ const SEC_ICONS = [
   [/code|dev|biancheng|kaifa|编程|开发/, { c: "#16a085", bg: "rgba(22,160,133,.10)", d: '<path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/>' }],
   [/bangong|office|xiaolv|办公|效率/, { c: "#d98b00", bg: "rgba(240,160,0,.10)", d: '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>' }],
 ];
+// 设计、图文、新上线的线性 SVG 图标（补齐 SEC_ICONS 未覆盖的分类）
+const EXTRA_SEC_ICONS = [
+  [/sheji|design|设计/, { c: "#e84393", bg: "rgba(232,67,147,.09)", d: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5a4.5 4.5 0 1 0 0 7"/><path d="M12 3v18"/>' }],
+  [/tuwen|图文|文档|ppt|word/, { c: "#0aa6a6", bg: "rgba(10,166,166,.10)", d: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/>' }],
+  [/new|上新/, { c: "#ff6a3d", bg: "#fff1e8", d: '<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6 7.7 7.7M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/><circle cx="12" cy="12" r="3.2"/>' }],
+];
 const SEC_ICON_DEFAULT = { c: "#0b66f0", bg: "rgba(11,102,240,.09)", d: '<path d="m12 3 1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3Z"/>' };
-function secIcon(slug, lg) {
+function secIconData(slug) {
   const s = String(slug || "").toLowerCase();
-  const hit = SEC_ICONS.find(([re]) => re.test(s)) || [null, SEC_ICON_DEFAULT];
-  const ico = hit[1];
+  const hit = [...SEC_ICONS, ...EXTRA_SEC_ICONS].find(([re]) => re.test(s));
+  return hit ? hit[1] : SEC_ICON_DEFAULT;
+}
+function secIcon(slug, lg) {
+  const ico = secIconData(slug);
   return `<span class="ai-sec-ico${lg ? " lg" : ""}" style="color:${ico.c};background:${ico.bg}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ico.d}</svg></span>`;
+}
+// 侧栏 / 分区标题统一用同一套线性 SVG（替代 emoji），与实时层 ai-live.js 的 secIcon() 成对
+function catEmoji(slug) {
+  return secIcon(slug);
+}
+function catName(name) {
+  return String(name || "").replace(/^Ai\b/i, "AI");
 }
 
 function aiFallback(name, cls) {
@@ -221,13 +237,15 @@ function aiFallback(name, cls) {
   return `<span class="${cls} ai-cover-fb" style="background:linear-gradient(135deg,#0b66f0,#6c5ce7)">${esc(ch)}</span>`;
 }
 // 兜底脚本注入 <head>：必须早于卡片解析，否则首屏图片先报错时 aiImgErr 还不存在，会留下破图
+// 首页搜索框：纯前端按名称/简介过滤工具卡片，输入即时生效；不依赖数据库，静态页可用。
+const SEARCH_SNIPPET = `<script>document.addEventListener('input',function(e){if(!e.target||e.target.id!=='aiSearch')return;var q=(e.target.value||'').trim().toLowerCase();document.querySelectorAll('#aiHubBody .ai-card').forEach(function(c){var t=(c.getAttribute('title')||'')+' '+c.textContent;if(!q||t.toLowerCase().indexOf(q)>-1){c.classList.remove('ai-search-hit-out');}else{c.classList.add('ai-search-hit-out');}});});</script>`;
 const FALLBACK_SNIPPET = `<script>function aiFallback(n,c){var s=String(n||'AI'),ch=[...s][0]||'A';return '<span class="'+c+' ai-cover-fb" style="background:linear-gradient(135deg,#0b66f0,#6c5ce7)">'+ch+'</span>';}function aiImgErr(el,n,c){if(el.getAttribute("data-retrying"))return;var s=el.getAttribute("src")||"";if(!s){el.outerHTML=aiFallback(n,c);return;}el.setAttribute("data-retrying","1");var im=new Image();im.className=el.className;im.alt=el.alt;im.decoding="async";im.referrerPolicy="no-referrer";im.onload=function(){if(el.isConnected)el.replaceWith(im);else el.parentNode&&el.parentNode.replaceChild(im,el);};im.onerror=function(){if(el.isConnected)el.outerHTML=aiFallback(n,c);};im.src=s+(s.indexOf("?")>-1?"&":"?")+"r="+Date.now();}</script>`;
 
 // —— 工具卡片（ai-bot.cn 同款：圆形图标 + 名称/一句话简介，无角标；点击进站内详情页）——
 function toolCard(t) {
   return `<a class="ai-card" href="${toolDetailUrl(t)}" title="${esc(t.summary || t.name)}">
   ${coverHtml(t, "ai-cover")}
-  <span class="ai-card-main"><span class="ai-card-name">${esc(t.name)}</span><span class="ai-card-summary">${esc(t.summary || "")}</span></span>
+  <span class="ai-card-main"><span class="ai-card-name">${esc(t.name)}${t._isNew ? '<span class="ai-new-badge">新</span>' : ""}</span><span class="ai-card-summary">${esc(t.summary || "")}</span></span>
 </a>`;
 }
 
@@ -369,39 +387,98 @@ function detailDesc(t, col) {
 // —— 页面渲染 ——
 // 注意：hub 列表页不要加任何描述导语/段落（用户 2026-11-04 明确要求，靠卡片+分类页对比表保文字量）。
 
-export function renderAiHub(collections, byCollection) {
+// 参考 ai-bot.cn 的快捷彩色入口卡片（分类锚点跳转，帮助用户快速定位）
+const QUICK_ENTRIES = [
+  { slug: "ai-xiezuo", tone: "blue" },
+  { slug: "photo", tone: "green" },
+  { slug: "ai-shiping", tone: "pink" },
+  { slug: "ai-biancheng", tone: "purple" },
+  { slug: "ai-chat", tone: "cyan" },
+  { slug: "ai-bangong", tone: "orange" },
+];
+
+export function renderAiHub(collections, byCollection, recentTools = [], freshDay = "") {
   const title = "AI工具集大全 - 免费AI工具导航推荐2026 | 乐哲软件";
   const desc =
     "AI工具集大全，收录ChatGPT等热门免费AI工具，按AI对话、写作、绘画图像、视频音频、编程开发、办公效率等场景分类整理，逐个标注收费模式与适用人群，帮你快速找到好用的工具。精选AI工具导航，持续增补更新，找AI工具收藏这一页就够了。";
   const canonical = `${SITE}/ai/index.html`;
   const hasContent = collections.length > 0;
+  const totalCount = collections.reduce((n, c) => n + (byCollection[c.slug] || []).length, 0);
 
+  // 左侧固定分类栏（参考 ai-bot.cn）：品牌 + 全部分类锚点 + 今日上新高亮
+  const sideNav = collections
+    .map((c) => {
+      const n = (byCollection[c.slug] || []).length;
+      return `<a class="ai-side-item" href="#${esc(c.slug)}"><span class="ai-side-emoji">${catEmoji(c.slug)}</span><span>${esc(catName(c.name))}</span>${n ? `<span class="ai-side-num">${n}</span>` : ""}</a>`;
+    })
+    .join("\n  ");
+
+  // Hero + 搜索：搜索框为纯前端本地筛选，输入即高亮/过滤下方工具卡片
+  const hero = `<section class="ai-hero">
+  <h1 class="ai-hero-mark"><span class="ai-hero-logo" aria-hidden="true">乐</span> AI工具集</h1>
+  <p class="ai-hero-sub">发现好用的 AI 工具 · 每天更新 · 国内外精选收录</p>
+  <div class="ai-hero-tabs"><span class="on">全部工具</span><span>常用</span><span>最新收录</span></div>
+  <div class="ai-hero-search">
+    <input id="aiSearch" class="ai-hero-input" type="search" placeholder="搜索 AI 工具名称或用途，如：写作、绘画、编程" autocomplete="off" aria-label="搜索AI工具">
+    <span class="ai-hero-search-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
+  </div>
+  <div class="ai-hero-search-tip">收录 <b>${totalCount}</b> 款工具 · <b>${collections.length}</b> 个分类 · 今日上新 <b>${recentTools.length}</b> 款</div>
+</section>`;
+
+  // 彩色快捷入口（有工具的分类才显示，最多 6 个）
+  const quickList = QUICK_ENTRIES.filter((q) => (byCollection[q.slug] || []).length);
+  const quick = quickList.length
+    ? `<div class="ai-quick">${quickList
+        .map(
+          (q) => `<a class="ai-quick-card q-${q.tone}" href="#${esc(q.slug)}">${secIcon(q.slug, true)}<b>${esc(catName((collections.find((c) => c.slug === q.slug) || {}).name || q.slug))}</b></a>`
+        )
+        .join("\n  ")}</div>`
+    : "";
+
+  // 今日上新：当天新增工具全部列出，不做数量截断
+  const latest = recentTools.length
+    ? `<section class="ai-sec ai-latest" id="aiLatest">
+  <div class="ai-sec-head">${secIcon("new")}<h2>今日上新</h2><span class="ai-sec-meta">${esc(freshDay)} · 全部 ${recentTools.length} 款</span></div>
+  <div class="ai-cards">${recentTools.map(toolCard).join("\n")}</div>
+</section>`
+    : "";
+
+  // 分类网格全量展示：不截断，新工具不被折叠
   const sections = collections
     .map((c) => {
       const tools = byCollection[c.slug] || [];
-      const CAP = 12;
-      const shown = tools.slice(0, CAP);
-      if (!shown.length) return "";
+      if (!tools.length) return "";
       return `<section class="ai-sec" id="${esc(c.slug)}">
-  <div class="ai-sec-head">${secIcon(c.slug)}
-  <h2>${esc(c.name)}</h2>
-  <a class="ai-sec-more" href="${SITE}/ai/${esc(c.slug)}.html">查看更多 ›</a></div>
-  <div class="ai-cards">${shown.map(toolCard).join("\n")}</div>
+  <div class="ai-sec-head"><span class="ai-sec-ico">${catEmoji(c.slug)}</span>
+  <h2>${esc(catName(c.name))}</h2>
+  <a class="ai-sec-more" href="${SITE}/ai/${esc(c.slug)}.html">查看更多 »</a></div>
+  <div class="ai-cards">${tools.map(toolCard).join("\n")}</div>
 </section>`;
     })
     .filter(Boolean)
     .join("\n");
 
   const body = hasContent
-    ? `<div id="aiHubBody">${sections || `<div class="ai-empty"><p>各工具集正在整理中，很快上线。</p></div>`}</div>`
+    ? `<div id="aiHubBody">${hero}${quick}${latest}${sections || `<div class="ai-empty"><p>各工具集正在整理中，很快上线。</p></div>`}</div>`
     : `<div class="ai-empty"><p>各工具集正在整理中，很快上线。</p><p>计划方向：AI 对话助手、AI 写作、AI 绘画图像、AI 视频音频、AI 编程开发、AI 办公效率等，每个方向一个独立工具集。</p></div>`;
 
   const html =
-    head(title, desc, canonical, `<meta property="og:image" content="${SITE}/og-cover.png">` + aiCss() + FALLBACK_SNIPPET) +
+    head(title, desc, canonical, `<meta property="og:image" content="${SITE}/og-cover.png">` + aiCss() + FALLBACK_SNIPPET + SEARCH_SNIPPET) +
     `
-<main>
-<h1 class="ai-h1">AI 工具集</h1>
+<main class="ai-hub">
+<div class="ai-hub-layout">
+<aside class="ai-sidebar" aria-label="AI工具分类侧栏">
+  <div class="ai-side-brand"><span class="ai-side-logo" aria-hidden="true">乐</span> AI工具集</div>
+  <nav class="ai-side-nav">
+  ${recentTools.length ? `<a class="ai-side-item on" href="#aiLatest"><span class="ai-side-emoji">🆕</span><span>今日上新</span><span class="ai-side-num">${recentTools.length}</span></a>` : ""}
+  ${sideNav}
+  </nav>
+  <div class="ai-side-foot">每天更新 · 精选收录</div>
+</aside>
+<div class="ai-hub-main">
 ${body}
+</div>
+</div>
 </main>
 ${jsonLd({
     "@context": "https://schema.org",
@@ -665,6 +742,24 @@ export async function buildAiSection(ROOT, softs = []) {
     .sort((a, b) => (a.sort || 0) - (b.sort || 0));
   const allTools = (tools || []).filter((t) => t.is_published !== false && t.name && t.url);
 
+  // 今日上新：以「生成当天」为基准（不能用访问者时钟，否则静态页第二天上新就消失）。
+  // extra 工具有 added_on；库内工具有 created_at。两者转换成本地日期后比较。
+  const freshDay = (() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  })();
+  const dayOf = (t) => {
+    if (t.added_on) return String(t.added_on).slice(0, 10);
+    if (t.created_at) {
+      const d = new Date(t.created_at);
+      if (!Number.isNaN(d.getTime())) return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+    return "";
+  };
+  const recentTools = allTools.filter((t) => dayOf(t) === freshDay);
+  const freshIds = new Set(recentTools.map((t) => t.id));
+  for (const t of allTools) t._isNew = freshIds.has(t.id);
+
   const byCollection = {};
   for (const c of collections) byCollection[c.slug] = [];
   for (const t of allTools) {
@@ -732,6 +827,9 @@ export async function buildAiSection(ROOT, softs = []) {
       is_published: t.is_published !== false,
       logo: t.logo || "",
       icon: t.icon || "",
+      added_on: t.added_on || "",
+      created_at: t.created_at || "",
+      _isNew: !!t._isNew,
     }));
   LIVE_CFG = {
     api: U,
@@ -741,12 +839,13 @@ export async function buildAiSection(ROOT, softs = []) {
     tools: liveTools,
     logos: logoMap,
     extraTools: extraToolsForLive,
+    freshDay,
   };
   const liveJs = readFileSync(join(ROOT, "seo", "ai-live.js"), "utf8");
   await writeFile(join(aiDir, "live.js"), liveJs, "utf8");
   LIVE_VER = createHash("md5").update(liveJs).digest("hex").slice(0, 8);
 
-  const hub = renderAiHub(collections, byCollection);
+  const hub = renderAiHub(collections, byCollection, recentTools, freshDay);
   await writeFile(join(aiDir, "index.html"), hub.html, "utf8");
   urls.push({ loc: `${SITE}/ai/index.html` });
 
@@ -778,25 +877,73 @@ const AI_STYLESHEET = `
 :root{--ai-border:#e5e9f0;--ai-dim:#5b6472}
 /* AI 板块专属布局：仿 tool.caie.ai 简洁风 —— 无侧栏、1200px 居中内容区、紧凑卡片网格
    注意：全站 <style> 在本文件之后加载，必须用 body 前缀提高优先级，否则 main/footer 会被全站 760px 规则覆盖 */
-body{background:var(--bg-secondary,#f5f6f8)}
+body{background:#f7f8fb}
 body main{max-width:1400px;margin:0 auto;padding:26px 40px 60px}
 body footer{max-width:1400px}
 body header{position:sticky;top:0;z-index:100}
-/* 板块首页头部（居中大标题） */
-.ai-h1{display:flex;align-items:center;justify-content:center;gap:12px;font-size:2rem;margin:14px 0 20px;text-align:center;letter-spacing:.01em}
+/* AI 工具集首页：仿 ai-bot.cn —— 左侧固定分类栏 + 右侧 Hero/快捷入口/分类网格 */
+body main.ai-hub{max-width:none;margin:0;padding:0;background:#f7f8fb}
+.ai-hub-layout{display:grid;grid-template-columns:212px minmax(0,1fr);max-width:1680px;margin:0 auto;align-items:start}
+/* 左侧固定分类栏 */
+.ai-sidebar{position:sticky;top:64px;height:calc(100vh - 64px);overflow-y:auto;background:#fff;border-right:1px solid #eceff5;padding:16px 12px;box-sizing:border-box;scrollbar-width:thin}
+.ai-side-brand{display:flex;align-items:center;gap:9px;font-weight:800;font-size:1.08rem;color:#2b2f45;padding:4px 10px 18px;letter-spacing:.01em}
+.ai-side-logo{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:9px;background:linear-gradient(135deg,#8a7bff,#5961f9);color:#fff;font-size:1rem;box-shadow:0 4px 10px rgba(89,97,249,.3)}
+.ai-side-nav{display:flex;flex-direction:column;gap:2px}
+.ai-side-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:9px;color:#4a5068;text-decoration:none;font-size:.87rem;font-weight:500;transition:.15s}
+.ai-side-item:hover{background:#f1f3ff;color:#4b45d6}
+.ai-side-item.on{background:linear-gradient(135deg,#eef0ff,#f5f2ff);color:#5148e0;font-weight:700}
+.ai-side-emoji{font-size:1.05rem;width:20px;text-align:center;flex-shrink:0}
+.ai-side-num{margin-left:auto;font-size:.7rem;color:#9aa3b2;background:#f0f1f6;border-radius:20px;padding:1px 7px}
+.ai-side-item.on .ai-side-num{background:#e0e4ff;color:#4c46d8}
+.ai-side-foot{margin-top:18px;padding:13px 10px 0;border-top:1px solid #eceff5;font-size:.74rem;color:#aeb4c2;text-align:center}
+/* 右侧主内容 */
+.ai-hub-main{min-width:0;padding:26px 34px 60px}
+/* Hero 搜索区 */
+.ai-hero{text-align:center;padding:26px 16px 22px;border-radius:18px;background:linear-gradient(135deg,#eef2ff 0%,#f6f3ff 46%,#fdeef6 100%);border:1px solid #ece9fb;margin-bottom:22px}
+.ai-hero-mark{font-size:1.75rem;font-weight:800;color:#2f2a5a;letter-spacing:.02em;display:flex;align-items:center;justify-content:center;gap:9px;margin:0 0 0}
+.ai-hero-logo{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,#8a7bff,#5961f9);color:#fff;font-size:1.3rem;box-shadow:0 6px 14px rgba(89,97,249,.3)}
+.ai-hero-dot{color:#9a95e6;font-size:1.05rem}
+.ai-hero-sub{margin:10px 0 16px;color:#6b7185;font-size:.86rem}
+.ai-hero-tabs{display:flex;justify-content:center;gap:28px;border-bottom:1px solid rgba(90,90,130,.1);max-width:420px;margin:0 auto 18px}
+.ai-hero-tabs span{padding:0 4px 10px;font-size:.86rem;color:#8a8fa3}
+.ai-hero-tabs span.on{color:#5148e0;font-weight:700;border-bottom:2px solid #5b52f0}
+.ai-hero-search{position:relative;max-width:620px;margin:0 auto}
+.ai-hero-input{width:100%;box-sizing:border-box;height:50px;padding:0 48px 0 20px;border:1px solid #e3e2f5;border-radius:26px;background:#fff;color:#2b3444;font-size:.92rem;box-shadow:0 6px 18px rgba(90,80,180,.08);outline:none;transition:.18s}
+.ai-hero-input:focus{border-color:#8a83f5;box-shadow:0 8px 24px rgba(90,80,180,.16)}
+.ai-hero-input::placeholder{color:#a7a6bd}
+.ai-hero-search-ico{position:absolute;right:18px;top:50%;transform:translateY(-50%);font-size:1.1rem;pointer-events:none;display:inline-flex;color:#8b94a5}.ai-hero-search-ico svg{width:18px;height:18px;display:block}
+.ai-hero-search-tip{margin-top:12px;font-size:.78rem;color:#8a8fa3}
+.ai-hero-search-tip b{color:#5b52f0}
+/* 彩色快捷入口 */
+.ai-quick{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin:22px 0 30px}
+.ai-quick-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:18px 8px;border-radius:14px;text-decoration:none;color:#2b3444;font-size:.82rem;font-weight:700;transition:.16s;border:1px solid rgba(0,0,0,.03)}
+.ai-quick-card:hover{transform:translateY(-3px);box-shadow:0 8px 20px rgba(60,60,120,.1)}
+.ai-quick-emoji{font-size:1.7rem;line-height:1}
+.q-blue{background:#eaf1ff}.q-green{background:#e9f7ee}.q-pink{background:#fdeaf3}.q-purple{background:#f0ecff}.q-cyan{background:#e6f6f9}.q-orange{background:#fff2e4}
+/* 今日上新角标 */
+.ai-new-badge{display:inline-flex;align-items:center;justify-content:center;vertical-align:1px;margin-left:6px;padding:1px 5px;border-radius:5px;background:linear-gradient(135deg,#ff7a32,#ef4e2f);color:#fff;font-size:.6rem;font-weight:800;line-height:1.4;letter-spacing:.02em}
+.ai-sec-ico-new{background:#fff1e8}
+[data-theme="dark"] .ai-sidebar,[data-theme="dark"] .ai-side-brand{background:rgba(255,255,255,.03);color:#e6ebf3}
+[data-theme="dark"] .ai-side-item{color:#b8c4d8}
+[data-theme="dark"] .ai-hero{background:linear-gradient(135deg,rgba(89,97,249,.12),rgba(255,120,180,.08));border-color:rgba(140,130,240,.2)}
+[data-theme="dark"] .ai-hero-mark{color:#e6ebf3}
+[data-theme="dark"] .ai-quick-card{color:#e6ebf3}
 /* 工具集头部（独立页） */
 .ai-col-hero{display:flex;align-items:center;gap:16px;margin:6px 0 14px}
 .ai-col-hero h1{margin:0;font-size:1.5rem}
-/* 分区头（板块首页）：线性 SVG 图标 + 名称，参考 tool.caie.ai 的极简分区 */
-.ai-sec{margin:30px 0}
-.ai-sec-head{display:flex;align-items:center;gap:10px;margin-bottom:14px}
-.ai-sec-ico{width:28px;height:28px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+/* 分区头（板块首页）：emoji 图标 + 名称 + 查看更多，参考 ai-bot.cn 的分区样式 */
+.ai-sec{margin:0 0 32px}
+.ai-sec-head{display:flex;align-items:center;gap:9px;margin-bottom:14px}
+.ai-sec-ico{width:30px;height:30px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;font-size:1rem;font-style:normal}
 .ai-sec-ico svg{width:15px;height:15px;display:block}
 .ai-sec-ico.lg{width:60px;height:60px;border-radius:15px}
 .ai-sec-ico.lg svg{width:28px;height:28px}
-.ai-sec-head h2{margin:0;font-size:1.02rem;font-weight:600}
-.ai-sec-more{margin-left:auto;font-size:.8rem;color:#a6adba;text-decoration:none;white-space:nowrap}
-.ai-sec-more:hover{color:#0b66f0}
+.ai-sec-head h2{margin:0;font-size:1.05rem;font-weight:700;color:#2b2f45}
+.ai-sec-meta{font-size:.76rem;color:#a2a9b8;font-weight:500}
+.ai-sec-more{margin-left:auto;font-size:.8rem;color:#8f96a6;text-decoration:none;white-space:nowrap}
+.ai-sec-more:hover{color:#5b52f0}
+/* 搜索未命中时隐藏卡片 */
+.ai-card.ai-search-hit-out{display:none!important}
 /* 工具集对比表（分类页）：移动端横向滚动，不挤压卡片 */
 .ai-compare table{width:100%;border-collapse:collapse;margin:10px 0 14px;font-size:.88rem;display:block;overflow-x:auto;white-space:nowrap}
 .ai-compare thead th{text-align:left;font-weight:600;color:var(--text-primary,#1c2333);padding:8px 12px 8px 0;border-bottom:1px solid var(--ai-border)}
@@ -889,15 +1036,37 @@ span.ai-detail-cover.ai-cover-fb{display:inline-flex;align-items:center;justify-
 @media (max-width:960px){
 .ai-detail-grid{grid-template-columns:1fr}
 .ai-aside{position:static;order:-1}
+/* 侧栏在平板/移动转为顶部横向可滑动分类条 */
+.ai-hub-layout{grid-template-columns:1fr}
+.ai-sidebar{position:static;height:auto;overflow-x:auto;overflow-y:hidden;border-right:0;border-bottom:1px solid #eceff5;padding:10px 12px 6px}
+.ai-side-brand,.ai-side-foot{display:none}
+.ai-side-nav{flex-direction:row;gap:6px;white-space:nowrap}
+.ai-side-item{padding:8px 12px;flex-shrink:0;background:#f4f5f9}
+.ai-side-num{display:none}
+.ai-hub-main{padding:18px 18px 44px}
 }
 @media (max-width:640px){
 body main{padding:14px 14px 44px}
-.ai-h1{font-size:1.4rem}
+body main.ai-hub{padding:0}
+.ai-hub-main{padding:14px 14px 40px}
+.ai-hero{padding:20px 12px 18px;border-radius:14px}
+.ai-hero-mark{font-size:1.35rem}
+.ai-hero-logo{width:30px;height:30px;font-size:1.05rem}
+.ai-hero-sub{font-size:.78rem;margin:8px 0 14px}
+.ai-hero-input{height:44px;font-size:.86rem;padding-left:16px}
+.ai-hero-search-tip{font-size:.72rem}
+.ai-quick{grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0 24px}
+.ai-quick-card{padding:14px 6px;font-size:.74rem;gap:6px}
+.ai-quick-emoji{font-size:1.4rem}
 .ai-cards{grid-template-columns:repeat(2,1fr);gap:9px}
 .ai-card{padding:10px;gap:9px;border-radius:11px}
 .ai-cover{width:36px;height:36px}
 .ai-card-name{font-size:.8rem}
 .ai-card-summary{font-size:.66rem}
+.ai-sec{margin-bottom:24px}
+.ai-sec-head h2{font-size:.98rem}
+.ai-sec-meta{display:none}
+.ai-new-badge{font-size:.54rem;padding:1px 4px;margin-left:4px}
 .ai-col-hero{gap:12px}
 .ai-sec-ico.lg{width:48px;height:48px;border-radius:12px}
 .ai-sec-ico.lg svg{width:23px;height:23px}
