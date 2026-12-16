@@ -336,6 +336,20 @@
     var cols = r[0].rows.filter(function (c) { return c.is_published !== false && c.slug && c.name; })
       .sort(function (a, b) { return (a.sort || 0) - (b.sort || 0); });
     var tools = r[1].rows.filter(function (t) { return t.is_published !== false && t.name && t.url; });
+    // 每日追加层：把静态页生成时注入的额外工具并回来（ai_tools 表 anon 只读，无法入库）。
+    // 按 id / url 去重；collection_id 已在生成时补成真实 id。这样重绘不会冲掉每日新增工具。
+    var extra = (CFG.extraTools && CFG.extraTools.length) ? CFG.extraTools : [];
+    if (extra.length) {
+      var seenIds = {}, seenUrls = {};
+      tools.forEach(function (t) { seenIds[t.id] = 1; seenUrls[String(t.url || '').trim()] = 1; });
+      extra.forEach(function (t) {
+        var u = String(t.url || '').trim();
+        if (seenIds[t.id] || seenUrls[u]) return;
+        if (t.is_published === false || !t.name || !u) return;
+        tools.push(t);
+        seenIds[t.id] = 1; seenUrls[u] = 1;
+      });
+    }
     state.cols = cols;
     state.tools = tools;
     state.byCol = {};

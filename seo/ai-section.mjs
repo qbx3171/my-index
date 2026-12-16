@@ -28,6 +28,23 @@ function supabaseCreds() {
   return { U, K };
 }
 
+// —— 每日追加层（2026-12-16）：ai_tools 表 anon 只读，无法自动入库，故把每日新增工具落到仓库文件。
+// 这里读回后与库内工具合并，走同一套卡片/详情页/图标自托管/sitemap 渲染链路。
+// 前端实时层 ai-live.js 通过 CFG.extraTools 拿到同一份数据，重绘时一并合并，避免「重绘冲掉工具」。
+function readDailyExtras(ROOT) {
+  try {
+    const p = join(ROOT, "seo", "ai-daily-extra.json");
+    if (!existsSync(p)) return [];
+    const j = JSON.parse(readFileSync(p, "utf8"));
+    const arr = Array.isArray(j.tools) ? j.tools : [];
+    // 只保留字段齐全的项；collection_slug 用于运行时反查 collection_id
+    return arr.filter((t) => t && t.id && t.name && t.url && (t.collection_slug || t.collection_id));
+  } catch (e) {
+    console.warn(`⚠ 读取每日追加工具失败：${e.message}`);
+    return [];
+  }
+}
+
 const FFD = "\uFFFD";
 const ffdCount = (s) => String(s).split(FFD).length - 1;
 const hasFFD = (row) => Object.values(row).some((v) => typeof v === "string" && v.includes(FFD));
@@ -533,6 +550,44 @@ export async function buildAiSection(ROOT, softs = []) {
   const cols = await fetchTable(U, K, "ai_collections");
   const tools = cols ? await fetchTable(U, K, "ai_tools") : null;
 
+  // —— 合并每日追加工具：补 collection_id（slug→真实 id）、补默认字段，去重（按 id/name+url）——
+  const extras = readDailyExtras(ROOT);
+  if (extras.length && cols) {
+    const existingIds = new Set((tools || []).map((t) => t.id));
+    const existingUrls = new Set((tools || []).map((t) => String(t.url || "").trim()));
+    let added = 0;
+    for (const ex of extras) {
+      if (existingIds.has(ex.id) || existingUrls.has(String(ex.url || "").trim())) continue;
+      const col = cols.find((c) => c.slug === ex.collection_slug);
+      if (!col) {
+        console.warn(`⚠ 每日追加工具「${ex.name}」分类 slug=${ex.collection_slug} 未匹配到工具集，跳过`);
+        continue;
+      }
+      const merged = {
+        id: ex.id,
+        collection_id: col.id,
+        name: ex.name,
+        url: ex.url,
+        slug: ex.slug || "",
+        summary: ex.summary || "",
+        intro: ex.intro || "",
+        tags: ex.tags || "",
+        pricing: ex.pricing || "免费",
+        icon: ex.icon || "🤖",
+        logo: ex.logo || "",
+        screenshots: ex.screenshots || "",
+        sort: typeof ex.sort === "number" ? ex.sort : 500 + added,
+        is_published: ex.is_published !== false,
+        _daily: true, // 标记来源，便于日志与自检
+      };
+      (tools || []).push(merged);
+      existingIds.add(merged.id);
+      existingUrls.add(String(merged.url).trim());
+      added++;
+    }
+    if (added) console.log(`每日追加层：合并 ${added} 款工具（来自 seo/ai-daily-extra.json）`);
+  }
+
   // AI 长文本母本兜底（2026-11-14）：Gemini/千问的 intro（约 3k 字）经代理传输会在固定字节偏移
   // 截断出 U+FFFD——重拉无效、8 副本合并无效（坏点不是随机的，是确定的）。
   // 母本由「变换 select 字段组合改变响应字节对齐 + 锚点补丁」重建，可信。
@@ -648,6 +703,24 @@ export async function buildAiSection(ROOT, softs = []) {
   const logoMap = {};
   for (const t of allTools) if (t.logo && t.logo.startsWith(SITE + "/")) logoMap[t.id] = imgSrc(t.logo);
   for (const c of collections) if (c.logo && c.logo.startsWith(SITE + "/")) logoMap[c.id] = imgSrc(c.logo);
+  // 每日追加工具传给前端实时层：重绘时与库数据合并，避免「新工具一重绘就消失」。
+  // 只传卡片/详情页需要的短字段（不含 intro 长文本，避免传输抖动）。
+  const extraToolsForLive = allTools
+    .filter((t) => t._daily)
+    .map((t) => ({
+      id: t.id,
+      collection_id: t.collection_id,
+      name: t.name,
+      url: t.url,
+      slug: t.slug || "",
+      summary: t.summary || "",
+      tags: t.tags || "",
+      pricing: t.pricing || "免费",
+      sort: t.sort || 0,
+      is_published: t.is_published !== false,
+      logo: t.logo || "",
+      icon: t.icon || "",
+    }));
   LIVE_CFG = {
     api: U,
     key: K,
@@ -655,6 +728,7 @@ export async function buildAiSection(ROOT, softs = []) {
     pages: livePages,
     tools: liveTools,
     logos: logoMap,
+    extraTools: extraToolsForLive,
   };
   const liveJs = readFileSync(join(ROOT, "seo", "ai-live.js"), "utf8");
   await writeFile(join(aiDir, "live.js"), liveJs, "utf8");
