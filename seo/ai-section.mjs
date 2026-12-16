@@ -555,9 +555,20 @@ export async function buildAiSection(ROOT, softs = []) {
   if (extras.length && cols) {
     const existingIds = new Set((tools || []).map((t) => t.id));
     const existingUrls = new Set((tools || []).map((t) => String(t.url || "").trim()));
-    let added = 0;
+    let added = 0, healed = 0;
     for (const ex of extras) {
-      if (existingIds.has(ex.id) || existingUrls.has(String(ex.url || "").trim())) continue;
+      // 已入库（双写成功）：把 extra.json 里的干净文本当母本，治愈代理传输造成的 U+FFFD。
+      // 只覆盖「库里那行确实有乱码」的字段，避免遮蔽站长日后在后台的正常编辑。
+      const inDb = (tools || []).find((t) => t.id === ex.id || String(t.url || "").trim() === String(ex.url || "").trim());
+      if (inDb) {
+        for (const k of ["intro", "summary", "name", "logo", "screenshots"]) {
+          if (typeof inDb[k] === "string" && inDb[k].includes(FFD) && typeof ex[k] === "string" && !ex[k].includes(FFD)) {
+            inDb[k] = ex[k];
+            healed++;
+          }
+        }
+        continue;
+      }
       const col = cols.find((c) => c.slug === ex.collection_slug);
       if (!col) {
         console.warn(`⚠ 每日追加工具「${ex.name}」分类 slug=${ex.collection_slug} 未匹配到工具集，跳过`);
@@ -586,6 +597,7 @@ export async function buildAiSection(ROOT, softs = []) {
       added++;
     }
     if (added) console.log(`每日追加层：合并 ${added} 款工具（来自 seo/ai-daily-extra.json）`);
+    if (healed) console.log(`每日追加层：用 extra.json 母本治愈入库乱码 ${healed} 处`);
   }
 
   // AI 长文本母本兜底（2026-11-14）：Gemini/千问的 intro（约 3k 字）经代理传输会在固定字节偏移
