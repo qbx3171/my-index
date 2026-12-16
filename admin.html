@@ -1480,11 +1480,14 @@ _repairString:function(vals){
  return best;
 },
 /* mk 返回一次 supabase 查询；copies 是每轮份数。返回值形状与 supabase 一致 {data,error}。 */
-async _heal(mk,copies){
+async _heal(mk,copies,maxMs){
  copies=copies||4;
- var best=await this._t(mk());
+ var t0=Date.now();
+ var best=null;
+ try{best=await this._t(mk());}catch(e){return {data:null,error:{message:(e&&e.message)||'请求超时'}};}
  if(!best||best.error||!this._deepFfd(best))return best;
  for(var round=0;round<3;round++){
+  if(maxMs&&Date.now()-t0>maxMs)break;
   var self=this,ps=[];
   for(var i=0;i<copies;i++)ps.push(this._t(mk()).catch(function(){return null;}));
   var rest=await Promise.all(ps);
@@ -2337,8 +2340,8 @@ aiRenderTools:function(){var self=this,p=document.getElementById('aiPaneTool');i
  this.aiToolLoad(cur);
 },
 aiToolLoad:function(cid){var self=this,rows=document.getElementById('aiToolRows');if(!rows)return;
- self._heal(function(){return supabaseClient.from('ai_tools').select('*').eq('collection_id',cid).order('sort',{ascending:true}).order('created_at',{ascending:true});},4).then(function(r){
-  if(r.error){rows.innerHTML='<div class="ai-adm-empty" style="color:#c0392b;">读取失败：'+escapeHTML(r.error.message)+'</div>';return;}
+ DB._heal(function(){return supabaseClient.from('ai_tools').select('id,collection_id,name,summary,logo,icon,pricing,sort,is_published').eq('collection_id',cid).order('sort',{ascending:true}).order('created_at',{ascending:true});},4,3000).then(function(r){
+  if(!r||r.error){rows.innerHTML='<div class="ai-adm-empty" style="color:#c0392b;">读取失败：'+escapeHTML((r&&r.error&&r.error.message)||'未知错误')+'</div>';return;}
   var list=r.data||[];
   var cnt=document.getElementById('aiToolCnt2');if(cnt)cnt.textContent='('+list.length+')';
   if(!list.length){rows.innerHTML='<div class="ai-adm-empty">该工具集下还没有工具</div>';return;}
@@ -2349,9 +2352,22 @@ aiToolLoad:function(cid){var self=this,rows=document.getElementById('aiToolRows'
     +'<span class="ai-adm-tag'+(t.is_published!==false?' ok':' off')+'">'+(t.is_published!==false?'上架':'下架')+'</span>'
     +'<span class="ai-adm-ops"><button class="btn btn-outline btn-sm ai-tool-edit" data-id="'+t.id+'" type="button">编辑</button> <button class="btn btn-danger btn-sm ai-tool-del" data-id="'+t.id+'" type="button">删除</button></span></div>';
   }).join('');
-  rows.querySelectorAll('.ai-tool-edit').forEach(function(b){b.addEventListener('click',function(){var id=this.dataset.id;self._aiEditTool=list.find(function(x){return x.id===id;})||null;self.aiRenderTools();window.scrollTo({top:0,behavior:'smooth'});});});
+  rows.querySelectorAll('.ai-tool-edit').forEach(function(b){b.addEventListener('click',function(){self.aiToolEdit(this.dataset.id,list,this);});});
   rows.querySelectorAll('.ai-tool-del').forEach(function(b){b.addEventListener('click',function(){self.aiToolDel(this.dataset.id,cid);});});
- });
+ },function(){rows.innerHTML='<div class="ai-adm-empty" style="color:#c0392b;">读取超时，请刷新重试</div>';});
+},
+// 列表只取卡片需要的短字段（快）；点「编辑」再按 id 拉整行（含 intro/screenshots），避免每次加载整表长文本反复治愈卡住
+aiToolEdit:function(id,list,btn){
+ var self=this,base=null;
+ for(var i=0;i<list.length;i++)if(list[i].id===id)base=list[i];
+ if(!base)return;
+ if(btn){btn.disabled=true;btn.textContent='读取中…';}
+ DB._heal(function(){return supabaseClient.from('ai_tools').select('*').eq('id',id).limit(1);},4,4000).then(function(r){
+  var full=(r&&r.data&&r.data[0])||null;
+  self._aiEditTool=full||base;
+  self.aiRenderTools();
+  window.scrollTo({top:0,behavior:'smooth'});
+ },function(){self._aiEditTool=base;self.aiRenderTools();});
 },
 aiToolSave:function(){var self=this;
  var cid=document.getElementById('aiToolColSel').value;
