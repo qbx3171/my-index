@@ -116,7 +116,7 @@
   function card(t) {
     var href = detailUrl(t);
     var attrs = href ? ' href="' + href + '"' : ' href="#" data-ai-live="' + esc(t.id) + '"';
-    return '<a class="ai-card"' + attrs + ' title="' + esc(t.summary || t.name) + '">' +
+    return '<a class="ai-card"' + attrs + ' title="' + esc(t.summary || t.name) + '" data-name="' + esc(t.name) + '" data-day="' + esc(dayOf(t)) + '" data-sort="' + (Number(t.sort) || 0) + '">' +
       cover(t, 'ai-cover') +
       '<span class="ai-card-main"><span class="ai-card-name">' + esc(t.name) +
       (t._isNew ? '<span class="ai-new-badge">新</span>' : '') + '</span>' +
@@ -147,7 +147,7 @@
     if (!tools.length) return '';
     var hasPage = !!(CFG.pages && CFG.pages[c.slug]);
     var more = hasPage ? '<a class="ai-sec-more" href="/ai/' + esc(c.slug) + '.html">查看更多 »</a>' : '';
-    return '<section class="ai-sec" id="' + esc(c.slug) + '">' +
+    return '<section class="ai-sec" data-cat="1" id="' + esc(c.slug) + '">' +
       '<div class="ai-sec-head">' + secIcon(c.slug) +
       '<h2>' + esc(catName(c.name)) + '</h2>' + more +
       '</div><div class="ai-cards">' + tools.map(card).join('') + '</div></section>';
@@ -176,7 +176,7 @@
     var hero = '<section class="ai-hero">' +
       '<h1 class="ai-hero-mark"><span class="ai-hero-logo" aria-hidden="true">乐</span> AI工具集</h1>' +
       '<p class="ai-hero-sub">发现好用的 AI 工具 · 每天更新 · 国内外精选收录</p>' +
-      '<div class="ai-hero-tabs"><span class="on">全部工具</span><span>常用</span><span>最新收录</span></div>' +
+      '<div class="ai-hero-tabs" role="tablist" aria-label="工具筛选"><button type="button" class="on" role="tab" aria-selected="true" data-tab="all">全部工具</button><button type="button" role="tab" aria-selected="false" data-tab="hot">常用</button><button type="button" role="tab" aria-selected="false" data-tab="new">最新收录</button></div>' +
       '<div class="ai-hero-search"><input id="aiSearch" class="ai-hero-input" type="search" placeholder="搜索 AI 工具名称或用途，如：写作、绘画、编程" autocomplete="off" aria-label="搜索AI工具"><span class="ai-hero-search-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span></div>' +
       '<div class="ai-hero-search-tip">收录 <b>' + total + '</b> 款工具 · <b>' + state.cols.length + '</b> 个分类 · 今日上新 <b>' + recent.length + '</b> 款</div>' +
       '</section>';
@@ -351,7 +351,11 @@
     var active = (path.match(/^\/ai\/([a-z0-9-]+)\.html$/) || [])[1] || '';
 
     var hub = document.getElementById('aiHubBody');
-    if (hub) hub.innerHTML = hubInner();
+    if (hub) {
+      hub.innerHTML = hubInner();
+      // 重绘后恢复当前页签（常用/最新收录面板由静态页内联脚本按同一份 DOM 重建）
+      if (window.aiApplyTab) window.aiApplyTab(window.__aiTab || 'all');
+    }
 
     var cards = document.getElementById('aiColCards');
     if (cards) {

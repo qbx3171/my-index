@@ -10,7 +10,8 @@ body header{position:sticky;top:0;z-index:100}
 body main.ai-hub{max-width:none;margin:0;padding:0;background:#f7f8fb}
 .ai-hub-layout{display:grid;grid-template-columns:212px minmax(0,1fr);max-width:1680px;margin:0 auto;align-items:start}
 /* 左侧固定分类栏 */
-.ai-sidebar{position:sticky;top:64px;height:calc(100vh - 64px);overflow-y:auto;background:#fff;border-right:1px solid #eceff5;padding:16px 12px;box-sizing:border-box;scrollbar-width:thin}
+.ai-sidebar{position:sticky;top:64px;height:calc(100vh - 64px);overflow-y:auto;background:#fff;border-right:1px solid #eceff5;padding:16px 12px;box-sizing:border-box;scrollbar-width:none;-ms-overflow-style:none}
+.ai-sidebar::-webkit-scrollbar{width:0;height:0;display:none}
 .ai-side-brand{display:flex;align-items:center;gap:9px;font-weight:800;font-size:1.08rem;color:#2b2f45;padding:4px 10px 18px;letter-spacing:.01em}
 .ai-side-logo{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:9px;background:linear-gradient(135deg,#8a7bff,#5961f9);color:#fff;font-size:1rem;box-shadow:0 4px 10px rgba(89,97,249,.3)}
 .ai-side-nav{display:flex;flex-direction:column;gap:2px}
@@ -30,8 +31,14 @@ body main.ai-hub{max-width:none;margin:0;padding:0;background:#f7f8fb}
 .ai-hero-dot{color:#9a95e6;font-size:1.05rem}
 .ai-hero-sub{margin:10px 0 16px;color:#6b7185;font-size:.86rem}
 .ai-hero-tabs{display:flex;justify-content:center;gap:28px;border-bottom:1px solid rgba(90,90,130,.1);max-width:420px;margin:0 auto 18px}
-.ai-hero-tabs span{padding:0 4px 10px;font-size:.86rem;color:#8a8fa3}
-.ai-hero-tabs span.on{color:#5148e0;font-weight:700;border-bottom:2px solid #5b52f0}
+.ai-hero-tabs button{appearance:none;-webkit-appearance:none;background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:0 4px 10px;font-family:inherit;font-size:.86rem;line-height:1.4;color:#8a8fa3;cursor:pointer;transition:color .15s,border-color .15s}
+.ai-hero-tabs button:hover{color:#5148e0}
+.ai-hero-tabs button.on{color:#5148e0;font-weight:700;border-bottom-color:#5b52f0}
+.ai-hero-tabs button:focus-visible{outline:2px solid #8a83f5;outline-offset:3px;border-radius:4px}
+/* 页签视图：常用 / 最新收录 只显示重排后的面板，隐藏快捷入口以外的默认分区 */
+#aiHubBody.ai-tab-hot .ai-latest,#aiHubBody.ai-tab-new .ai-latest,
+#aiHubBody.ai-tab-hot .ai-sec[data-cat],#aiHubBody.ai-tab-new .ai-sec[data-cat]{display:none}
+.ai-tab-panel{margin-top:4px}
 .ai-hero-search{position:relative;max-width:620px;margin:0 auto}
 .ai-hero-input{width:100%;box-sizing:border-box;height:50px;padding:0 48px 0 20px;border:1px solid #e3e2f5;border-radius:26px;background:#fff;color:#2b3444;font-size:.92rem;box-shadow:0 6px 18px rgba(90,80,180,.08);outline:none;transition:.18s}
 .ai-hero-input:focus{border-color:#8a83f5;box-shadow:0 8px 24px rgba(90,80,180,.16)}

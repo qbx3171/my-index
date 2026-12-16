@@ -239,11 +239,16 @@ function aiFallback(name, cls) {
 // 兜底脚本注入 <head>：必须早于卡片解析，否则首屏图片先报错时 aiImgErr 还不存在，会留下破图
 // 首页搜索框：纯前端按名称/简介过滤工具卡片，输入即时生效；不依赖数据库，静态页可用。
 const SEARCH_SNIPPET = `<script>document.addEventListener('input',function(e){if(!e.target||e.target.id!=='aiSearch')return;var q=(e.target.value||'').trim().toLowerCase();document.querySelectorAll('#aiHubBody .ai-card').forEach(function(c){var t=(c.getAttribute('title')||'')+' '+c.textContent;if(!q||t.toLowerCase().indexOf(q)>-1){c.classList.remove('ai-search-hit-out');}else{c.classList.add('ai-search-hit-out');}});});</script>`;
+// 首页页签（全部工具 / 常用 / 最新收录）：纯 DOM 重排，不请求接口；静态页与实时重绘层（ai-live.js 重绘后回调 window.aiApplyTab）共用。
+// 常用 = 编辑精选的高频工具（按 HOT 名单顺序）；最新收录 = 按收录日期倒序、同日按 sort 倒序。
+const TAB_SNIPPET = `<script>(function(){var HOT=['豆包','DeepSeek','腾讯元宝','千问','Claude','Gemini','Perplexity','即梦AI','可灵AI','通义万相','Midjourney','Suno','海螺 AI','Runway','Cursor','Figma AI','美图AI PPT','秘塔写作猫'];function norm(s){return String(s||'').replace(/\\s+/g,'').toLowerCase();}window.aiApplyTab=function(tab){tab=(tab==='hot'||tab==='new')?tab:'all';window.__aiTab=tab;var hub=document.getElementById('aiHubBody');if(!hub)return;hub.className='ai-tab-'+tab;var btns=hub.querySelectorAll('.ai-hero-tabs [data-tab]');for(var b=0;b<btns.length;b++){var on=btns[b].getAttribute('data-tab')===tab;btns[b].classList.toggle('on',on);btns[b].setAttribute('aria-selected',on?'true':'false');}var old=document.getElementById('aiTabPanel');if(tab==='all'){if(old&&old.parentNode)old.parentNode.removeChild(old);return;}var seen={},list=[];var cs=hub.querySelectorAll('.ai-sec[data-cat] .ai-cards .ai-card');for(var i=0;i<cs.length;i++){var c=cs[i],k=c.getAttribute('href')||c.getAttribute('data-ai-live')||c.getAttribute('data-name');if(!k||seen[k])continue;seen[k]=1;list.push(c);}var picked=[];if(tab==='hot'){for(var h=0;h<HOT.length;h++){var key=norm(HOT[h]);for(var j=0;j<list.length;j++){if(norm(list[j].getAttribute('data-name'))===key){picked.push(list[j]);break;}}}if(!picked.length)picked=list.slice(0,18);}else{picked=list.slice().sort(function(x,y){var dx=x.getAttribute('data-day')||'',dy=y.getAttribute('data-day')||'';if(dx!==dy)return dx<dy?1:-1;return (Number(y.getAttribute('data-sort'))||0)-(Number(x.getAttribute('data-sort'))||0);});}var panel=old;if(!panel){panel=document.createElement('section');panel.id='aiTabPanel';panel.className='ai-sec ai-tab-panel';hub.appendChild(panel);}var isHot=tab==='hot';var icon=isHot?'<span class="ai-sec-ico" style="color:#e84393;background:rgba(232,67,147,.09)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z"/></svg></span>':'<span class="ai-sec-ico" style="color:#ff6a3d;background:#fff1e8"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6 7.7 7.7M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/><circle cx="12" cy="12" r="3.2"/></svg></span>';panel.innerHTML='<div class="ai-sec-head">'+icon+'<h2>'+(isHot?'常用工具':'最新收录')+'</h2><span class="ai-sec-meta">'+(isHot?'编辑精选 · 日常高频使用 · '+picked.length+' 款':'按收录时间倒序 · 共 '+picked.length+' 款')+'</span></div><div class="ai-cards"></div>';var grid=panel.querySelector('.ai-cards');for(var p=0;p<picked.length;p++)grid.appendChild(picked[p].cloneNode(true));var inp=document.getElementById('aiSearch');if(inp&&inp.value&&inp.value.trim()){inp.dispatchEvent(new Event('input',{bubbles:true}));}};document.addEventListener('click',function(e){var t=e.target;if(!t||!t.closest)return;var tabBtn=t.closest('.ai-hero-tabs [data-tab]');if(tabBtn){e.preventDefault();window.aiApplyTab(tabBtn.getAttribute('data-tab'));var hub=document.getElementById('aiHubBody');var hero=hub&&hub.querySelector('.ai-hero');if(hero&&window.__aiTab!=='all'){var y=hero.getBoundingClientRect().top+window.pageYOffset-72;if(window.pageYOffset>y)window.scrollTo({top:y,behavior:'smooth'});}return;}var jump=t.closest('.ai-quick-card,.ai-side-item');if(jump&&window.__aiTab&&window.__aiTab!=='all'){window.aiApplyTab('all');}});})();</script>`;
 const FALLBACK_SNIPPET = `<script>function aiFallback(n,c){var s=String(n||'AI'),ch=[...s][0]||'A';return '<span class="'+c+' ai-cover-fb" style="background:linear-gradient(135deg,#0b66f0,#6c5ce7)">'+ch+'</span>';}function aiImgErr(el,n,c){if(el.getAttribute("data-retrying"))return;var s=el.getAttribute("src")||"";if(!s){el.outerHTML=aiFallback(n,c);return;}el.setAttribute("data-retrying","1");var im=new Image();im.className=el.className;im.alt=el.alt;im.decoding="async";im.referrerPolicy="no-referrer";im.onload=function(){if(el.isConnected)el.replaceWith(im);else el.parentNode&&el.parentNode.replaceChild(im,el);};im.onerror=function(){if(el.isConnected)el.outerHTML=aiFallback(n,c);};im.src=s+(s.indexOf("?")>-1?"&":"?")+"r="+Date.now();}</script>`;
 
 // —— 工具卡片（ai-bot.cn 同款：圆形图标 + 名称/一句话简介，无角标；点击进站内详情页）——
+// data-name / data-day / data-sort 供首页「常用 / 最新收录」页签在前端重排卡片用（静态页与实时重绘层一致）。
 function toolCard(t) {
-  return `<a class="ai-card" href="${toolDetailUrl(t)}" title="${esc(t.summary || t.name)}">
+  const day = String(t.added_on || t.created_at || "").slice(0, 10);
+  return `<a class="ai-card" href="${toolDetailUrl(t)}" title="${esc(t.summary || t.name)}" data-name="${esc(t.name)}" data-day="${esc(day)}" data-sort="${Number(t.sort) || 0}">
   ${coverHtml(t, "ai-cover")}
   <span class="ai-card-main"><span class="ai-card-name">${esc(t.name)}${t._isNew ? '<span class="ai-new-badge">新</span>' : ""}</span><span class="ai-card-summary">${esc(t.summary || "")}</span></span>
 </a>`;
@@ -417,7 +422,7 @@ export function renderAiHub(collections, byCollection, recentTools = [], freshDa
   const hero = `<section class="ai-hero">
   <h1 class="ai-hero-mark"><span class="ai-hero-logo" aria-hidden="true">乐</span> AI工具集</h1>
   <p class="ai-hero-sub">发现好用的 AI 工具 · 每天更新 · 国内外精选收录</p>
-  <div class="ai-hero-tabs"><span class="on">全部工具</span><span>常用</span><span>最新收录</span></div>
+  <div class="ai-hero-tabs" role="tablist" aria-label="工具筛选"><button type="button" class="on" role="tab" aria-selected="true" data-tab="all">全部工具</button><button type="button" role="tab" aria-selected="false" data-tab="hot">常用</button><button type="button" role="tab" aria-selected="false" data-tab="new">最新收录</button></div>
   <div class="ai-hero-search">
     <input id="aiSearch" class="ai-hero-input" type="search" placeholder="搜索 AI 工具名称或用途，如：写作、绘画、编程" autocomplete="off" aria-label="搜索AI工具">
     <span class="ai-hero-search-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
@@ -448,7 +453,7 @@ export function renderAiHub(collections, byCollection, recentTools = [], freshDa
     .map((c) => {
       const tools = byCollection[c.slug] || [];
       if (!tools.length) return "";
-      return `<section class="ai-sec" id="${esc(c.slug)}">
+      return `<section class="ai-sec" data-cat="1" id="${esc(c.slug)}">
   <div class="ai-sec-head"><span class="ai-sec-ico">${catEmoji(c.slug)}</span>
   <h2>${esc(catName(c.name))}</h2>
   <a class="ai-sec-more" href="${SITE}/ai/${esc(c.slug)}.html">查看更多 »</a></div>
@@ -459,11 +464,11 @@ export function renderAiHub(collections, byCollection, recentTools = [], freshDa
     .join("\n");
 
   const body = hasContent
-    ? `<div id="aiHubBody">${hero}${quick}${latest}${sections || `<div class="ai-empty"><p>各工具集正在整理中，很快上线。</p></div>`}</div>`
+    ? `<div id="aiHubBody" class="ai-tab-all">${hero}${quick}${latest}${sections || `<div class="ai-empty"><p>各工具集正在整理中，很快上线。</p></div>`}</div>`
     : `<div class="ai-empty"><p>各工具集正在整理中，很快上线。</p><p>计划方向：AI 对话助手、AI 写作、AI 绘画图像、AI 视频音频、AI 编程开发、AI 办公效率等，每个方向一个独立工具集。</p></div>`;
 
   const html =
-    head(title, desc, canonical, `<meta property="og:image" content="${SITE}/og-cover.png">` + aiCss() + FALLBACK_SNIPPET + SEARCH_SNIPPET) +
+    head(title, desc, canonical, `<meta property="og:image" content="${SITE}/og-cover.png">` + aiCss() + FALLBACK_SNIPPET + SEARCH_SNIPPET + TAB_SNIPPET) +
     `
 <main class="ai-hub">
 <div class="ai-hub-layout">
@@ -885,7 +890,8 @@ body header{position:sticky;top:0;z-index:100}
 body main.ai-hub{max-width:none;margin:0;padding:0;background:#f7f8fb}
 .ai-hub-layout{display:grid;grid-template-columns:212px minmax(0,1fr);max-width:1680px;margin:0 auto;align-items:start}
 /* 左侧固定分类栏 */
-.ai-sidebar{position:sticky;top:64px;height:calc(100vh - 64px);overflow-y:auto;background:#fff;border-right:1px solid #eceff5;padding:16px 12px;box-sizing:border-box;scrollbar-width:thin}
+.ai-sidebar{position:sticky;top:64px;height:calc(100vh - 64px);overflow-y:auto;background:#fff;border-right:1px solid #eceff5;padding:16px 12px;box-sizing:border-box;scrollbar-width:none;-ms-overflow-style:none}
+.ai-sidebar::-webkit-scrollbar{width:0;height:0;display:none}
 .ai-side-brand{display:flex;align-items:center;gap:9px;font-weight:800;font-size:1.08rem;color:#2b2f45;padding:4px 10px 18px;letter-spacing:.01em}
 .ai-side-logo{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:9px;background:linear-gradient(135deg,#8a7bff,#5961f9);color:#fff;font-size:1rem;box-shadow:0 4px 10px rgba(89,97,249,.3)}
 .ai-side-nav{display:flex;flex-direction:column;gap:2px}
@@ -905,8 +911,14 @@ body main.ai-hub{max-width:none;margin:0;padding:0;background:#f7f8fb}
 .ai-hero-dot{color:#9a95e6;font-size:1.05rem}
 .ai-hero-sub{margin:10px 0 16px;color:#6b7185;font-size:.86rem}
 .ai-hero-tabs{display:flex;justify-content:center;gap:28px;border-bottom:1px solid rgba(90,90,130,.1);max-width:420px;margin:0 auto 18px}
-.ai-hero-tabs span{padding:0 4px 10px;font-size:.86rem;color:#8a8fa3}
-.ai-hero-tabs span.on{color:#5148e0;font-weight:700;border-bottom:2px solid #5b52f0}
+.ai-hero-tabs button{appearance:none;-webkit-appearance:none;background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:0 4px 10px;font-family:inherit;font-size:.86rem;line-height:1.4;color:#8a8fa3;cursor:pointer;transition:color .15s,border-color .15s}
+.ai-hero-tabs button:hover{color:#5148e0}
+.ai-hero-tabs button.on{color:#5148e0;font-weight:700;border-bottom-color:#5b52f0}
+.ai-hero-tabs button:focus-visible{outline:2px solid #8a83f5;outline-offset:3px;border-radius:4px}
+/* 页签视图：常用 / 最新收录 只显示重排后的面板，隐藏快捷入口以外的默认分区 */
+#aiHubBody.ai-tab-hot .ai-latest,#aiHubBody.ai-tab-new .ai-latest,
+#aiHubBody.ai-tab-hot .ai-sec[data-cat],#aiHubBody.ai-tab-new .ai-sec[data-cat]{display:none}
+.ai-tab-panel{margin-top:4px}
 .ai-hero-search{position:relative;max-width:620px;margin:0 auto}
 .ai-hero-input{width:100%;box-sizing:border-box;height:50px;padding:0 48px 0 20px;border:1px solid #e3e2f5;border-radius:26px;background:#fff;color:#2b3444;font-size:.92rem;box-shadow:0 6px 18px rgba(90,80,180,.08);outline:none;transition:.18s}
 .ai-hero-input:focus{border-color:#8a83f5;box-shadow:0 8px 24px rgba(90,80,180,.16)}
