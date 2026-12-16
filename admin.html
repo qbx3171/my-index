@@ -1593,6 +1593,9 @@ async q(f){if(!supabaseClient)return [];f=f||false;var n=Date.now();if(!f&&this.
 async updQ(id,u){if(!supabaseClient)throw new Error('客户端未初始化');var r=await this._t(supabaseClient.from('questions').update(u).eq('id',id).select('id'));if(r.error)throw r.error;if(!r.data||!r.data.length)throw new Error('更新失败或权限不足');this._qu=null;return r.data[0];},
 async delQ(id){if(!supabaseClient)throw new Error('客户端未初始化');var r1=await this._t(supabaseClient.from('answers').delete().eq('question_id',id));if(r1.error)throw r1.error;var r2=await this._t(supabaseClient.from('questions').delete().eq('id',id).select('id'));if(r2.error)throw r2.error;if(!r2.data||r2.data.length===0)throw new Error('删除失败或权限不足');this._qu=null;this._an=null;},
 /* ── 社区：公告(announcements) 与 讨论(software_discussions) ── */
+/* 轻量教程列表：仪表盘只需条数、评论管理只需 id/title 下拉，
+   不必拉 38 篇长正文（长响应走代理慢且易触发 U+FFFD 自愈重拉）。 */
+async tutLite(f){if(!supabaseClient)return [];f=f||false;var n=Date.now();if(!f&&this._tul&&n-this._tulT<this._ttl)return this._tul;try{var r=await this._heal(function(){return supabaseClient.from('tutorials').select('id,title,summary,category,created_at').order('created_at',{ascending:false});},3,5000);if(r.error)return this._tul||[];this._tul=r.data||[];this._tulT=n;return this._tul;}catch(e){return this._tul||[];}},
 async announcement(f){if(!supabaseClient)return [];f=f||false;var n=Date.now();if(!f&&this._ann&&n-this._annT<this._ttl)return this._ann;try{var _af=0;var r=await this._heal(function(){var cols=(_af++%2)?'id,title,content,pinned,created_at':'created_at,pinned,content,title,id';return supabaseClient.from('announcements').select(cols).order('pinned',{ascending:false}).order('created_at',{ascending:false});},4);if(r.error){this._annErr=r.error;return this._ann||[];}this._annErr=null;this._ann=r.data||[];this._annT=n;return this._ann;}catch(e){return this._ann||[];}},
 async addAnnouncement(o){if(!supabaseClient)throw new Error('客户端未初始化');var r=await this._t(supabaseClient.from('announcements').insert(o).select());if(r.error)throw r.error;this._ann=null;bumpDataRev();return r.data?r.data[0]:null;},
 async updAnnouncement(id,u){if(!supabaseClient)throw new Error('客户端未初始化');var r=await this._t(supabaseClient.from('announcements').update(u).eq('id',id).select());if(r.error)throw r.error;this._ann=null;bumpDataRev();return r.data?r.data[0]:null;},
@@ -2211,13 +2214,15 @@ renderAI:function(c){var self=this;
   document.getElementById('aiSyncHint').style.display='none';
   toast('令牌已保存 ✓，现在点「同步到前端」即可','success');
  });
- self.aiLoadCols().then(function(){self.aiSwitch(self._aiTab||'col');});
+ self.aiLoadCols().then(function(){if(self._tab==='ai')self.aiSwitch(self._aiTab||'col');});
 },
 aiSwitch:function(t){this._aiTab=t;
- document.getElementById('aiTabCol').className='btn btn-sm '+(t==='col'?'btn-primary':'btn-outline');
- document.getElementById('aiTabTool').className='btn btn-sm '+(t==='tool'?'btn-primary':'btn-outline');
- document.getElementById('aiPaneCol').classList.toggle('hidden',t!=='col');
- document.getElementById('aiPaneTool').classList.toggle('hidden',t!=='tool');
+ var a=document.getElementById('aiTabCol'),b=document.getElementById('aiTabTool'),pc=document.getElementById('aiPaneCol'),pt=document.getElementById('aiPaneTool');
+ if(!a||!b||!pc||!pt)return;  /* 快速切走 tab 后异步回调可能已无对应 DOM */
+ a.className='btn btn-sm '+(t==='col'?'btn-primary':'btn-outline');
+ b.className='btn btn-sm '+(t==='tool'?'btn-primary':'btn-outline');
+ pc.classList.toggle('hidden',t!=='col');
+ pt.classList.toggle('hidden',t!=='tool');
  if(t==='col')this.aiRenderCols();else this.aiRenderTools();
 },
 aiSync:function(){var self=this;
@@ -2516,7 +2521,7 @@ var seq=this._seq;
 /* 仪表盘要 9 张表的数据。原先写成 9 个串行 await，每个都走 CloudBase 代理
    （单次 TTFB ~1.4s），串起来 12 秒起步——这是「仪表盘很慢」的直接原因。
    这 9 个请求互不依赖，全部并发，总耗时=最慢的那一个（~2s），快了近 10 倍。 */
-var _all=await Promise.all([DB.soft(),DB.cats(),DB.tut(),DB.q(),DB.an(),DB.cm(),DB.sub(),DB.pf(),DB.redeems()]);
+var _all=await Promise.all([DB.soft(),DB.cats(),DB.tutLite(),DB.q(),DB.an(),DB.cm(),DB.sub(),DB.pf(),DB.redeems()]);
 var all=_all[0],cats=_all[1],tuts=_all[2],qs=_all[3],ans=_all[4],cms=_all[5],subs=_all[6],pfs=_all[7],redeems=_all[8];
 if(seq!==this._seq)return;
 var drafts=getDrafts();
@@ -3390,7 +3395,7 @@ c.innerHTML='<div class="loading-spinner"><span class="spinner"></span> 加载�
 var self=this;
 var seq=this._seq;
 var data=await DB.cm(true);
-var tuts=await DB.tut(true);
+var tuts=await DB.tutLite(true);
 if(seq!==this._seq)return;
 this._cms=data;
 this._tuts=tuts;
