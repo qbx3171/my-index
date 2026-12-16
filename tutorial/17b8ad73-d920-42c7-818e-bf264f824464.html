@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<script>if(location.protocol==="http:"&&/(^|\.)lezhesoft\.cn$/.test(location.hostname))location.replace("https://"+location.host+location.pathname+location.search+location.hash);</script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="applicable-device" content="pc,mobile">
+<title>MuMuPlayer Pro使用教程：Mac上安卓模拟器的安装与多开_乐哲软件教程</title>
+<meta name="description" content="MuMuPlayer Pro 是网易出品的 Mac 安卓模拟器，专为 macOS 与 Apple M 系列芯片适配，可大屏运行主流手游与应用。本教程基于官方说明，讲清 dmg 安装与账号试用、APK 拖拽安装、性能与多开设置，并解答卡顿、安装失败、完全卸载等常见问题，全部为正常使用流程">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<link rel="canonical" href="https://www.lezhesoft.cn/tutorial/17b8ad73-d920-42c7-818e-bf264f824464.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="乐哲软件">
+<meta property="og:title" content="MuMuPlayer Pro使用教程：Mac上安卓模拟器的安装与多开_乐哲软件教程">
+<meta property="og:description" content="MuMuPlayer Pro 是网易出品的 Mac 安卓模拟器，专为 macOS 与 Apple M 系列芯片适配，可大屏运行主流手游与应用。本教程基于官方说明，讲清 dmg 安装与账号试用、APK 拖拽安装、性能与多开设置，并解答卡顿、安装失败、完全卸载等常见问题，全部为正常使用流程">
+<meta property="og:url" content="https://www.lezhesoft.cn/tutorial/17b8ad73-d920-42c7-818e-bf264f824464.html">
+
+<meta property="og:image" content="https://www.lezhesoft.cn/tutorial/cover/17b8ad73-d920-42c7-818e-bf264f824464.png"><script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"MuMuPlayer Pro使用教程：Mac上安卓模拟器的安装与多开","image":"https://www.lezhesoft.cn/tutorial/cover/17b8ad73-d920-42c7-818e-bf264f824464.png","datePublished":"2026-12-16T00:21:22.561195+00:00","dateModified":"2026-12-16T00:21:22.561195+00:00","author":{"@type":"Organization","name":"乐哲软件","url":"https://www.lezhesoft.cn/"},"publisher":{"@type":"Organization","name":"乐哲软件","url":"https://www.lezhesoft.cn/"}}</script>
+<style>
+body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;margin:0;color:#1a1a1a;line-height:1.8}
+/* 内页导航（与首页方案B胶囊导航同款视觉） */
+header{position:sticky;top:0;z-index:90;background:rgba(255,255,255,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid #e8edf4;padding:10px 20px}
+.hd-in{max-width:1200px;margin:0 auto;display:flex;align-items:center;gap:14px}
+.hd-logo{display:flex;align-items:center;gap:8px;text-decoration:none;flex:0 0 auto}
+.hd-mark{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#0077ff,#6c5ce7);color:#fff;font-weight:800;display:inline-flex;align-items:center;justify-content:center;font-size:15px}
+.hd-brand{font-weight:800;font-size:1.02rem;color:#1c2333}
+.nav-links{display:flex;align-items:center;gap:2px;list-style:none;background:#f2f5fa;border:1px solid #e5eaf2;border-radius:50px;padding:3px;margin:0 auto}
+.nav-links a{font-size:.86rem;font-weight:500;color:#41506b;text-decoration:none;padding:7px 15px;border-radius:50px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;transition:.15s}
+.nav-links a:hover{color:#1c2333;background:#fff}
+.nav-links a.active{background:#fff;color:#0088ff;font-weight:700;box-shadow:0 2px 8px rgba(15,26,46,.10)}
+.nav-links a.nav-ai{color:#41506b;font-weight:700;background-image:linear-gradient(135deg,#0077ff,#6c5ce7);background-repeat:no-repeat;background-size:0% 100%;background-position:left center;transition:background-size .3s,color .3s}
+.nav-links a.nav-ai:hover{background-size:100% 100%;color:#fff}
+.nav-links a.nav-ai.active{background-size:100% 100%;color:#fff}
+.hd-search{margin:0 0 0 auto;display:flex;gap:6px;flex:0 0 auto}
+.hd-search input{width:150px;padding:7px 11px;border:1px solid #e5eaf2;border-radius:8px;font-size:14px;outline:none;font-family:inherit;background:#f7f9fc;color:#1a1a1a}
+.hd-search input:focus{border-color:#0077ff;background:#fff}
+.hd-search button{padding:7px 13px;border:0;border-radius:8px;background:linear-gradient(135deg,#0077ff,#6c5ce7);color:#fff;font-size:14px;cursor:pointer;font-family:inherit}
+/* 中屏：搜索收紧 */
+@media(max-width:1000px){.hd-search input{width:110px}.nav-links a{padding:6px 11px;font-size:.8rem}}
+/* 移动端：导航条变全宽横向滑动，搜索隐藏（进入搜索页用） */
+@media(max-width:768px){
+.hd-in{flex-wrap:wrap;gap:10px}
+.hd-search{display:none}
+.nav-links{order:3;width:100%;overflow-x:auto;scrollbar-width:none;border-radius:12px;padding:3px;margin:0;-webkit-overflow-scrolling:touch}
+.nav-links::-webkit-scrollbar{display:none}
+.nav-links a{padding:7px 13px;font-size:.82rem}
+}
+@media(max-width:380px){.hd-brand{font-size:.92rem}.hd-mark{width:26px;height:26px;font-size:13px}}
+main{max-width:760px;margin:0 auto;padding:24px 20px}
+.meta{color:#666;font-size:14px;margin:6px 0 18px}.meta span{margin-right:14px}
+.btn{display:inline-block;background:#0077ff;color:#fff;padding:11px 28px;border-radius:8px;text-decoration:none;font-size:16px;margin:10px 0}
+.rel{margin-top:36px;border-top:1px solid #eee;padding-top:18px}
+.cta{margin-top:26px;padding:13px 16px;background:#f0f6ff;border:1px solid #d8e6ff;border-radius:9px;font-size:14px;line-height:1.9;color:#333}
+.cta a{color:#0077ff;text-decoration:none;font-weight:500}
+.rel a{display:inline-block;margin:0 10px 10px 0;color:#0077ff;text-decoration:none}
+article img{max-width:100%}
+footer{max-width:760px;margin:0 auto;padding:20px;color:#888;font-size:13px}
+footer a{color:#888}
+nav.crumb{font-size:13px;color:#999;margin-bottom:12px}nav.crumb a{color:#999;text-decoration:none}
+h1{font-size:24px;margin:8px 0}
+</style>
+</head>
+<body>
+<header>
+<div class="hd-in">
+<a class="hd-logo" href="https://www.lezhesoft.cn/"><span class="hd-mark">乐</span><span class="hd-brand">乐哲软件</span></a>
+<ul class="nav-links">
+<li><a href="https://www.lezhesoft.cn/">首页</a></li>
+<li><a href="https://www.lezhesoft.cn/all.html">软件库</a></li>
+<li><a href="https://www.lezhesoft.cn/ai/index.html" class="nav-ai">AI工具集</a></li>
+<li><a href="https://www.lezhesoft.cn/sitemap.html">搜索</a></li>
+</ul>
+<form class="hd-search" action="https://www.lezhesoft.cn/sitemap.html" method="get" role="search"><input type="search" name="q" placeholder="搜索软件" aria-label="搜索软件" autocomplete="off"><button type="submit">搜索</button></form>
+</div>
+<script>(function(){var p=location.pathname;document.querySelectorAll(".nav-links a").forEach(function(a){var h=a.pathname||a.getAttribute("href")||"";if(h.indexOf("/ai/")===0&&p.indexOf("/ai/")===0)a.classList.add("active");else if(h.indexOf("/all.html")===0&&(p.indexOf("/soft/")===0||p.indexOf("/cat/")===0))a.classList.add("active");else if((h==="/"||h==="/index.html")&&(p==="/"||p==="/index.html"))a.classList.add("active");});var f=document.querySelector(".hd-search input");if(f&&f.value===""){var q=new URLSearchParams(location.search).get("q");if(q)f.value=q;}})();</script>
+</header>
+<main>
+<nav class="crumb"><a href="https://www.lezhesoft.cn/">首页</a> / 虚拟机模拟器教程</nav>
+<h1>MuMuPlayer Pro使用教程：Mac上安卓模拟器的安装与多开</h1>
+<div class="meta"><span>发布：2026-12-16</span><span>分类：<a href="https://www.lezhesoft.cn/cat/xuniji-moniqi.html">虚拟机模拟器</a></span></div>
+<img src="https://www.lezhesoft.cn/tutorial/cover/17b8ad73-d920-42c7-818e-bf264f824464.png" alt="MuMuPlayer Pro使用教程：Mac上安卓模拟器的安装与多开封面图" width="1200" height="630" loading="eager" style="width:100%;max-width:760px;height:auto;border-radius:10px;margin:14px 0;box-shadow:0 2px 10px rgba(0,0,0,.08)">
+<article><h2>MuMuPlayer Pro 是什么，适合谁用</h2><p>MuMuPlayer Pro 是网易推出的安卓模拟器，专门面向 macOS 打造，率先适配 Apple M 系列芯片，搭载安卓 12 系统，可在 Mac 上以大屏运行主流手机游戏与应用。它支持键鼠操作、多开运行和高帧率显示，官方资料显示最高可支持 240 帧画面，适合想在电脑上玩手游、同时挂多个账号，或需要在 Mac 里测试安卓应用的场景。本文只讲官方提供的正常安装、设置与使用流程，不涉及任何破解或绕过授权的内容；软件为未试用设备提供 7 天免费试用，试用到期后按官方方式继续使用。</p><h2>安装步骤：dmg 与账号试用</h2><p>1. 从软件详情页提供的渠道获取安装包，下载完成后双击打开 dmg 安装文件，先阅读弹出的隐私政策，同意后进入下一步。</p><p>2. 在安装窗口中双击 MuMuPlayer Pro 图标即可完成安装，随后前往「应用程序」或启动台双击启动程序。</p><p>3. 首次启动需登录账号以开启试用，登录后即可进入模拟器桌面。M 芯片 Mac 与 Intel 芯片 Mac 的安装包不同，请按自己机型选择对应版本，避免装错导致无法启动。</p><h2>核心功能：装应用、调性能、开多开</h2><p>安装应用有两种方式。其一，打开模拟器桌面的游戏中心，在搜索框输入应用名称即可自动下载安装，右上角下拉菜单可切换渠道服；其二，若游戏中心没有目标应用，可在 Mac 菜单栏「工具」中选「安装 apk」，从电脑中选择 apk/apks/xapk 文件，或直接把文件拖到安卓设备窗口内松开，即可触发安装。</p><p>性能设置常用于化解卡顿：点击顶部菜单「MuMu 安卓设备 → 设置『我的安卓』」打开设置中心，在显示页勾选高画质适配，在性能页选择「均衡」以上档位（建议 3 核 4GB 以上），帧率上限调到最高，设置后重启设备生效。也可通过设备窗口右上角菜单进入设备设置的显示页调整帧率，按显示器能力设定，最高 240 帧。</p><p>多开用于同时运行多个实例：打开 MuMuPlayer Pro 启动台，点击右上角选择新建手机或平板设备，即可新增一台安卓设备；多开后 Dock 栏会显示多个设备图标，可一边看攻略一边操作游戏。文件互传可通过状态栏「工具 → 共享文件夹」打开电脑共享目录，安卓侧的「文件」应用即可访问。</p><h2>常见问题 FAQ</h2><p>问：首次加载游戏很卡怎么办？答：先按上文把性能调到均衡以上并重启设备，关闭其他占资源的程序；部分游戏版本更新后可能出现启动报错或运行崩溃，可留意官方帮助中心的对应说明或向官方反馈。</p><p>问：M 芯片 Mac 上安装失败？答：确认下载的是适配 Apple M 芯片的版本，检查磁盘剩余空间是否充足；若仍失败，可参考官方帮助中心的「M 芯片 Mac 上安装失败怎么办」条目排查。</p><p>问：如何完全卸载 MuMuPlayer Pro？答：官方帮助中心提供「MuMu 模拟器 Pro 如何完全卸载」的指引，按步骤清理主程序与相关设备数据即可，避免残留占用磁盘空间。</p></article>
+<div class="cta"><strong>教程里的软件去哪下载？</strong>本站全部软件免费下载，注册登录后即可获取下载地址，完全免费，无需付费开通。<a href="https://www.lezhesoft.cn/">免费注册 →</a></div>
+<div class="rel"><strong>相关软件下载：</strong><br><a href="https://www.lezhesoft.cn/soft/ff9eab61a6cf4b5c1e38fab3.html">MuMuPlayer Pro 网易MuMu安卓模拟器</a></div><div class="rel"><strong>相关教程：</strong><br><a href="https://www.lezhesoft.cn/tutorial/b734102f-efe6-4faa-b199-a590cd7c0e1f.html">GIMP使用教程：从PS迁移必改的5个设置与基础修图流程</a><a href="https://www.lezhesoft.cn/tutorial/0ba942be-19fc-4482-9ad8-d1488b22e315.html">WorkBuddy使用教程：用AI把大纲变成一份可用PPT</a><a href="https://www.lezhesoft.cn/tutorial/6c50345d-1214-4d73-acbc-c665aab664c2.html">Parallels Desktop使用教程：在Mac上装Windows的正确流程</a><a href="https://www.lezhesoft.cn/tutorial/24929da4-ff46-46b3-b05f-11a39f79030d.html">傲梅轻松备份使用教程：系统备份、还原与克隆硬盘入门指南</a><a href="https://www.lezhesoft.cn/tutorial/dae5bb93-7285-45d9-868f-50f1fb3cc259.html">Keka使用教程：Mac解压rar/7z与压缩包密码处理</a><a href="https://www.lezhesoft.cn/tutorial/2e65ff7f-cdde-46e8-b366-821fe9577416.html">Eagle使用教程：智能文件夹与自动标签工作流</a></div>
+</main>
+<footer><a href="https://www.lezhesoft.cn/">乐哲软件官网</a> · © 2026 乐哲软件 lezhesoft.cn · <a href="https://www.lezhesoft.cn/ai/index.html">AI 工具</a> · <a href="https://www.lezhesoft.cn/sitemap.html">网站地图</a> · <a href="https://www.lezhesoft.cn/copyright.html">版权声明</a></footer>
+</body></html>

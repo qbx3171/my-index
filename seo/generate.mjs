@@ -301,6 +301,11 @@ const DATA_MASTERS = [
   // Everything 教程（2026-12-15 新增，排期第 34 行）：长中文正文传输易损坏，母本兜底
   { table: "tutorials", id: "6fbb5d6c-463c-4d88-8dbd-0122988215d1", field: "content", file: "content-master-6fbb5d6c.txt" },
   { table: "tutorials", id: "6fbb5d6c-463c-4d88-8dbd-0122988215d1", field: "summary", file: "summary-master-6fbb5d6c.txt" },
+  // MuMuPlayer Pro 教程（2026-12-16 补跑排期第 33 行，12-12 排期）：长中文正文传输易损坏，母本兜底
+  { table: "tutorials", id: "17b8ad73-d920-42c7-818e-bf264f824464", field: "content", file: "content-master-17b8ad73.txt" },
+  { table: "tutorials", id: "17b8ad73-d920-42c7-818e-bf264f824464", field: "summary", file: "summary-master-17b8ad73.txt" },
+  // 中望CAD（msgtoerrakdp）description 927 字，传输层随机截断高发（2026-12-16 三次生成两次 exit 2），母本兜底消除非幂等
+  { table: "software", id: "msgtoerrakdp", field: "description", file: "desc-master-msgtoerrakdp.txt" },
 ];
 const coveredByMaster = new Set();
 for (const m of DATA_MASTERS) {

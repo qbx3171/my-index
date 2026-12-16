@@ -472,3 +472,8 @@ node seo/audit.mjs                       # 护栏：rev wiring、快照 build �
 - `seo/generate.mjs` 把手工维护的 indexable 页 `community.html` 补进 sitemap.xml（lastmod 取文件 mtime），optimize P1「1 个可索引页不在 sitemap」→ 0，sitemap 245→246 URL。
 - `community.html` 补 CollectionPage JSON-LD（optimize P2「1 页缺结构化数据」→ 0）。
 - 剩余 P3：index.html 友链装饰图标 `alt=""` 5 张，按「用户明确禁改项」保留不动。
+
+## 2026-12-16 巡检修复记录
+
+- `[x]` 中望CAD（software id `msgtoerrakdp`）description 927 字，传输层随机截断高发（当日三次 generate 两次 exit 2、产物 `soft/msgtoerrakdp.html` 残留 FFFD）。数据库探测 3 连读均干净（927 字 0 FFFD），确认非源数据损坏而是抓取抖动。从干净快照 `data/software.json` 提取完整描述落盘 `seo/desc-master-msgtoerrakdp.txt`，并在 `generate.mjs` 的 `DATA_MASTERS` 登记 `{software, msgtoerrakdp, description}` 母本兜底。修复后连续两次 generate 均 exit 0、产物 0 乱码、幂等 diff=0，彻底消除该页非幂等隐患。
+- 教程增量：MuMuPlayer Pro（排期第 33 行补跑，见 XHS-PLAN）。optimize 仅剩 P3 装饰图 alt（禁改项保留），无其他可做安全项。
