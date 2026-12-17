@@ -813,12 +813,24 @@ try {
   const st = await import("node:fs").then((m) => m.statSync(join(ROOT, "community.html")));
   communityLastmod = new Date(st.mtime).toISOString().slice(0, 10);
 } catch (e) { /* 文件不存在时用生成日 */ }
-const sitemapExtras = [...aiSection.urls, { loc: "https://www.lezhesoft.cn/community.html", lastmod: communityLastmod }];
+// 手工维护的 indexable 页：社区首页、社区发布页（2026-12-17 按必应建议移除 NOINDEX）、HTML 网站地图
+const fileLastmod = async (f) => {
+  try {
+    const { statSync: st } = await import("node:fs");
+    return new Date(st(join(ROOT, f)).mtime).toISOString().slice(0, 10);
+  } catch { return new Date().toISOString().slice(0, 10); }
+};
+const sitemapExtras = [
+  ...aiSection.urls,
+  { loc: "https://www.lezhesoft.cn/community.html", lastmod: communityLastmod },
+  { loc: "https://www.lezhesoft.cn/community-new.html", lastmod: await fileLastmod("community-new.html") },
+  { loc: "https://www.lezhesoft.cn/sitemap.html", lastmod: await fileLastmod("sitemap.html") },
+];
 await writeFile(join(ROOT, "sitemap.xml"), renderSitemapXml(softs, tutorials, sitemapExtras), "utf8");
 const sm = renderSitemapHtml(softs, tutorials, aiSection);
 await writeFile(join(ROOT, "sitemap.html"), sm.html, "utf8");
 console.log(
-  `sitemap.xml + sitemap.html 完成（共 ${softs.length + tutorials.length + cats.length + 1 + aiSection.urls.length + 1} 个 URL，含 AI 板块 ${aiSection.urls.length}）`
+  `sitemap.xml + sitemap.html 完成（共 ${softs.length + tutorials.length + cats.length + 1 + sitemapExtras.length} 个 URL，含 AI 板块 ${aiSection.urls.length}）`
 );
 
 // ── 首屏静态快照 data/software.json ─────────────────────────────────────────────
