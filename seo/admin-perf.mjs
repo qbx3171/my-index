@@ -25,7 +25,9 @@ const page = await browser.newPage();
 const errs = [];
 page.on('pageerror', e => errs.push(String(e)));
 try {
-  await page.goto(`http://127.0.0.1:${PORT}/admin.html`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  const LIVE = process.argv.includes('--live');
+  await page.goto(LIVE ? 'https://www.lezhesoft.cn/admin.html' : `http://127.0.0.1:${PORT}/admin.html`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  if (LIVE) console.log('（目标：线上 www.lezhesoft.cn/admin.html）');
   await page.waitForFunction(() => window.DB && window.supabaseClient, null, { timeout: 20000 });
 
   const TRACE = process.argv.includes('--trace');
