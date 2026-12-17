@@ -1479,37 +1479,53 @@ _repairString:function(vals){
  }
  return best;
 },
+/* 多份结果按 id 逐字段挑「乱码更少」的版本合并（_heal 与 _healOnce 共用） */
+_mergeRows:function(arrs){
+ var self=this,map=new Map(),fields={};
+ (arrs||[]).forEach(function(arr){(arr||[]).forEach(function(row){
+  if(!row)return;
+  var key=row.id!==undefined?String(row.id):JSON.stringify(row);
+  if(!map.has(key)){map.set(key,Object.assign({},row));fields[key]={};}
+  var cur=map.get(key);
+  for(var k in row){
+   if(typeof row[k]==='string'){if(!fields[key][k])fields[key][k]=[];fields[key][k].push(row[k]);}
+   else if(!(k in cur))cur[k]=row[k];
+  }
+ });});
+ map.forEach(function(row,key){var f=fields[key]||{};for(var k in f)row[k]=self._repairString(f[k]);});
+ return Array.from(map.values());
+},
+/* 轻量自愈（2026-12-17）：代理每次响应都随机带 FFFD，多副本并发在该代理上会排队
+   （实测 2 并发≈700ms，单请求≈350ms）。改为「单次请求 → 静态母本按字段补字 →
+   仅在仍有残留时补拉 1 份」，最坏 2 次请求，避免 3 轮 × 3 份的秒级等待。 */
+async _healOnce(mk,kind,reqMs){
+ reqMs=reqMs||3500;
+ var r;
+ try{r=await this._t(mk(),reqMs);}catch(e){return {data:null,error:{message:(e&&e.message)||'请求超时'}};}
+ if(!r||r.error||!this._deepFfd(r))return r;
+ var rows=r.data||[],i;
+ for(i=0;i<rows.length;i++)rows[i]=await this._healRowWithMasters(rows[i],kind||'tut');
+ if(!this._deepFfd({data:rows}))return {data:rows,error:null};
+ var r2=null;try{r2=await this._t(mk(),reqMs);}catch(e){}
+ var merged=this._mergeRows([rows,(r2&&r2.data)||[]]);
+ for(i=0;i<merged.length;i++)merged[i]=await this._healRowWithMasters(merged[i],kind||'tut');
+ return {data:merged,error:null};
+},
 /* mk 返回一次 supabase 查询；copies 是每轮份数。返回值形状与 supabase 一致 {data,error}。 */
-async _heal(mk,copies,maxMs){
+async _heal(mk,copies,maxMs,reqMs){
  copies=copies||4;
  var t0=Date.now();
  var best=null;
- try{best=await this._t(mk());}catch(e){return {data:null,error:{message:(e&&e.message)||'请求超时'}};}
+ try{best=await this._t(mk(),reqMs);}catch(e){return {data:null,error:{message:(e&&e.message)||'请求超时'}};}
  if(!best||best.error||!this._deepFfd(best))return best;
  for(var round=0;round<3;round++){
   if(maxMs&&Date.now()-t0>maxMs)break;
   var self=this,ps=[];
-  for(var i=0;i<copies;i++)ps.push(this._t(mk()).catch(function(){return null;}));
+  for(var i=0;i<copies;i++)ps.push(this._t(mk(),reqMs).catch(function(){return null;}));
   var rest=await Promise.all(ps);
   var rows=[best.data];rest.forEach(function(r){if(r&&Array.isArray(r.data))rows.push(r.data);});
   if(rows.length<2)return best;
-  var map=new Map(),fields={};
-  rows.forEach(function(arr){arr.forEach(function(row){
-   var key=row&&row.id!==undefined?String(row.id):JSON.stringify(row);
-   if(!map.has(key)){map.set(key,Object.assign({},row));fields[key]={};}
-   var cur=map.get(key);
-   for(var k in row){
-    if(typeof row[k]==='string'){
-     if(!fields[key][k])fields[key][k]=[];
-     fields[key][k].push(row[k]);
-    }else if(!(k in cur)){cur[k]=row[k];}
-   }
-  });});
-  map.forEach(function(row,key){
-   var f=fields[key]||{};
-   for(var k in f)row[k]=self._repairString(f[k]);
-  });
-  best={data:Array.from(map.values()),error:null};
+  best={data:this._mergeRows(rows),error:null};
   if(!this._deepFfd(best))break;
  }
  return best;
@@ -1558,7 +1574,7 @@ async _healRowWithMasters(row,kind){
  var m=null;for(var i=0;i<arr.length;i++)if(String(arr[i].id)===String(row.id)){m=arr[i];break;}
  return this._fixByMaster(row,m,mas.build);
 },
-invalidate:function(){this._sw=null;this._ca=null;this._tu=null;this._qu=null;this._an=null;this._cm=null;this._fb=null;this._sb=null;this._pf=null;this._ml=null;this._rd=null;this._mlErr=null;this._ann=null;this._disc=null;this._tm=null;this._pn=null;this._mlg=null;},
+invalidate:function(){this._sw=null;this._ca=null;this._tu=null;this._tul=null;this._tulT=0;this._qu=null;this._an=null;this._cm=null;this._fb=null;this._sb=null;this._pf=null;this._ml=null;this._rd=null;this._mlErr=null;this._ann=null;this._disc=null;this._tm=null;this._pn=null;this._mlg=null;},
 async soft(f){if(!supabaseClient)return [];f=f||false;var n=Date.now();if(!f&&this._sw&&n-this._swT<this._ttl)return this._sw;try{var r=await this._t(supabaseClient.from('software').select('id,name,category,version,icon,icon_url,platforms,downloads,views,recommend,created_at').order('created_at',{ascending:false}));if(r.error)return this._sw||[];this._sw=r.data||[];this._swT=n;return this._sw;}catch(e){return this._sw||[];}},
 async cats(f){if(!supabaseClient)return [];f=f||false;var n=Date.now();if(!f&&this._ca&&n-this._caT<this._ttl)return this._ca;try{var r=await this._t(supabaseClient.from('categories').select('*').order('name'));if(r.error)return this._ca||[];this._ca=r.data||[];this._caT=n;return this._ca;}catch(e){return this._ca||[];}},
 async softOne(id){if(!supabaseClient)return null;try{var r=await this._heal(function(){return supabaseClient.from('software').select('*').eq('id',id).limit(1);},4);if(r.error)return null;var row=(r.data&&r.data[0])||null;row=await this._healRowWithMasters(row,'soft');return row;}catch(e){return null;}},
@@ -1587,15 +1603,19 @@ throw (r2.error||new Error('重命名失败或权限不足'));
 this._ca=null;this._sw=null;bumpDataRev();
 return (r.data||[]).length;
 },
+/* 全文版（含 content 长正文）：仅供「按 id 取整行」的编辑/查看场景，列表一律用 tutLite */
 async tut(f){if(!supabaseClient)return [];f=f||false;var n=Date.now();if(!f&&this._tu&&n-this._tuT<this._ttl)return this._tu;try{var r=await this._heal(function(){return supabaseClient.from('tutorials').select('*').order('created_at',{ascending:false});},4);if(r.error)return this._tu||[];var rows=r.data||[];var _dirty=rows.some(function(row){return this._deepFfd(row);},this);if(_dirty){for(var _i=0;_i<rows.length;_i++)rows[_i]=await this._healRowWithMasters(rows[_i],'tut');}this._tu=rows;this._tuT=n;return this._tu;}catch(e){return this._tu||[];}},
-async delTut(id){if(!supabaseClient)throw new Error('客户端未初始化');var r=await this._t(supabaseClient.from('tutorials').delete().eq('id',id).select('id'));if(r.error)throw r.error;if(!r.data||r.data.length===0)throw new Error('删除失败或权限不足');this._tu=null;},
+async delTut(id){if(!supabaseClient)throw new Error('客户端未初始化');var r=await this._t(supabaseClient.from('tutorials').delete().eq('id',id).select('id'));if(r.error)throw r.error;if(!r.data||r.data.length===0)throw new Error('删除失败或权限不足');this._tu=null;this._tul=null;this._tulT=0;},
+/* 单行全文：列表只存短字段，点「查看/编辑」时按 id 懒加载正文，避免整表 166KB 长响应 */
+async tutOne(id){if(!supabaseClient||!id)return null;try{var r=await this._healOnce(function(){return supabaseClient.from('tutorials').select('*').eq('id',id).limit(1);},'tut',3500);if(r.error)return null;return (r.data&&r.data[0])||null;}catch(e){return null;}},
 async q(f){if(!supabaseClient)return [];f=f||false;var n=Date.now();if(!f&&this._qu&&n-this._quT<this._ttl)return this._qu;try{var r=await this._t(supabaseClient.from('questions').select('*').order('is_pinned',{ascending:false}).order('created_at',{ascending:false}));if(r.error)return this._qu||[];this._qu=r.data||[];this._quT=n;return this._qu;}catch(e){return this._qu||[];}},
 async updQ(id,u){if(!supabaseClient)throw new Error('客户端未初始化');var r=await this._t(supabaseClient.from('questions').update(u).eq('id',id).select('id'));if(r.error)throw r.error;if(!r.data||!r.data.length)throw new Error('更新失败或权限不足');this._qu=null;return r.data[0];},
 async delQ(id){if(!supabaseClient)throw new Error('客户端未初始化');var r1=await this._t(supabaseClient.from('answers').delete().eq('question_id',id));if(r1.error)throw r1.error;var r2=await this._t(supabaseClient.from('questions').delete().eq('id',id).select('id'));if(r2.error)throw r2.error;if(!r2.data||r2.data.length===0)throw new Error('删除失败或权限不足');this._qu=null;this._an=null;},
 /* ── 社区：公告(announcements) 与 讨论(software_discussions) ── */
-/* 轻量教程列表：仪表盘只需条数、评论管理只需 id/title 下拉，
-   不必拉 38 篇长正文（长响应走代理慢且易触发 U+FFFD 自愈重拉）。 */
-async tutLite(f){if(!supabaseClient)return [];f=f||false;var n=Date.now();if(!f&&this._tul&&n-this._tulT<this._ttl)return this._tul;try{var r=await this._heal(function(){return supabaseClient.from('tutorials').select('id,title,summary,category,created_at').order('created_at',{ascending:false});},3,5000);if(r.error)return this._tul||[];this._tul=r.data||[];this._tulT=n;return this._tul;}catch(e){return this._tul||[];}},
+/* 轻量教程列表（仪表盘条数 / 评论下拉 / 教程管理卡片共用一份缓存）：
+   含卡片所需 cover/videos/likes，唯独不含 content 长正文 —— 实测整表 166KB/700ms
+   且频繁触发 U+FFFD 自愈重拉（后台教程管理曾达 7~8s），短字段仅 24KB/370ms。 */
+async tutLite(f){if(!supabaseClient)return [];f=f||false;var n=Date.now();if(!f&&this._tul&&n-this._tulT<this._ttl)return this._tul;try{var r=await this._healOnce(function(){return supabaseClient.from('tutorials').select('id,title,summary,category,created_at,cover,videos,likes').order('created_at',{ascending:false});},'tut',3500);if(r.error)return this._tul||[];this._tul=r.data||[];this._tulT=n;return this._tul;}catch(e){return this._tul||[];}},
 async announcement(f){if(!supabaseClient)return [];f=f||false;var n=Date.now();if(!f&&this._ann&&n-this._annT<this._ttl)return this._ann;try{var _af=0;var r=await this._heal(function(){var cols=(_af++%2)?'id,title,content,pinned,created_at':'created_at,pinned,content,title,id';return supabaseClient.from('announcements').select(cols).order('pinned',{ascending:false}).order('created_at',{ascending:false});},4);if(r.error){this._annErr=r.error;return this._ann||[];}this._annErr=null;this._ann=r.data||[];this._annT=n;return this._ann;}catch(e){return this._ann||[];}},
 async addAnnouncement(o){if(!supabaseClient)throw new Error('客户端未初始化');var r=await this._t(supabaseClient.from('announcements').insert(o).select());if(r.error)throw r.error;this._ann=null;bumpDataRev();return r.data?r.data[0]:null;},
 async updAnnouncement(id,u){if(!supabaseClient)throw new Error('客户端未初始化');var r=await this._t(supabaseClient.from('announcements').update(u).eq('id',id).select());if(r.error)throw r.error;this._ann=null;bumpDataRev();return r.data?r.data[0]:null;},
@@ -2155,7 +2175,7 @@ var self=this;
 return Promise.all([
 DB.soft().then(function(d){self._all=d||[];self._fil=(d||[]).slice();}),
 DB.cats().then(function(d){self._cats=d||[];}),
-DB.tut().then(function(d){self._tuts=d||[];}),
+DB.tutLite().then(function(d){self._tuts=d||[];}),
 DB.q().then(function(d){self._qs=d||[];}),
 DB.an().then(function(d){self._ans=d||[];}),
 DB.cm().then(function(d){self._cms=d||[];}),
@@ -3216,7 +3236,7 @@ if(this._tab!=='tutorials'&&this._tab!=='community')return;
 var self=this;
 var seq=this._seq;
 c.innerHTML='<div class="loading-spinner"><span class="spinner"></span> 加载中...</div>';
-var data=await DB.tut(true);
+var data=await DB.tutLite();
 if(seq!==this._seq)return;
 this._tuts=data;
 var fil=this._getFilteredTuts();
@@ -3245,7 +3265,7 @@ this._renderTutCards(document.getElementById('tutGrid'),pi);
 var si=c.querySelector('#tutSearch');
 self._bindSearch(si,function(v){self._tutKw=v;self._focusSearch='tutSearch';self._page=1;self.renderTuts(c);});
 var rb=c.querySelector('#tutRefresh');
-if(rb)rb.addEventListener('click',function(){DB.tut(true).then(function(d){self._tuts=d;self.renderTuts(c);toast('已刷新');});});
+if(rb)rb.addEventListener('click',function(){rb.disabled=true;rb.textContent='⟳ 刷新中';DB.tutLite(true).then(function(d){self._tuts=d;self.renderTuts(c);toast('已刷新');}).finally(function(){var b=document.getElementById('tutRefresh');if(b){b.disabled=false;b.textContent='⟳ 刷新';}});});
 var nb=c.querySelector('#tutNew');
 if(nb)nb.addEventListener('click',function(){
 self._tutEditId=null;self._isDraftPub=false;self._editSource='new';self._pubDraftId=null;
@@ -3308,8 +3328,8 @@ h+='<div class="meta-row"><div class="left"><span>'+timeAgo(t.created_at)+'</spa
 h+='</div></div>';
 }
 c.innerHTML=h;
-c.querySelectorAll('.view-btn').forEach(function(b){b.addEventListener('click',function(e){e.stopPropagation();var id=this.dataset.id;var t=self._tuts.find(function(x){return x.id===id;});if(t)App.showTutDetail(t);});});
-c.querySelectorAll('.edit-btn').forEach(function(b){b.addEventListener('click',function(e){e.stopPropagation();var id=this.dataset.id;var t=self._tuts.find(function(x){return x.id===id;});if(t){
+c.querySelectorAll('.view-btn').forEach(function(b){b.addEventListener('click',async function(e){e.stopPropagation();var id=this.dataset.id;var t=await self._loadTutFull(id,this);if(t)App.showTutDetail(t);});});
+c.querySelectorAll('.edit-btn').forEach(function(b){b.addEventListener('click',async function(e){e.stopPropagation();var id=this.dataset.id;var t=await self._loadTutFull(id,this);if(t){
 self._tutEditId=id;self._isDraftPub=false;self._editSource='published';self._pubDraftId=null;
 self._vl=[];self._il=[];
 try{if(t.videos)self._vl=typeof t.videos==='string'?JSON.parse(t.videos):t.videos;}catch(e){self._vl=[];}
@@ -3331,8 +3351,18 @@ if(tg)tg.classList.add('active');
 self._startAuto();
 setTimeout(function(){if(quill&&quill.focus)quill.focus();},300);
 }});});
-c.querySelectorAll('.del-btn').forEach(function(b){b.addEventListener('click',async function(e){e.stopPropagation();var id=this.dataset.id;if(!(await uiConfirm('确定要删除这篇教程吗？',{title:'删除教程',icon:'🗑',danger:true,okText:'删除'})))return;DB.delTut(id).then(function(){DB.addLog('删除教程','ID: '+shortId(id));toast('已删除');DB.tut(true).then(function(d){self._tuts=d;var target=(self._tab==='community'&&self._cmPane)?self._cmPane:document.getElementById('adminMain');self.renderTuts(target);});}).catch(function(e){toast('删除失败: '+(e.message||''),'error');});});});
-c.querySelectorAll('.tutorial-card').forEach(function(card){card.addEventListener('click',function(e){if(e.target.closest('button'))return;var id=this.dataset.id;var t=self._tuts.find(function(x){return x.id===id;});if(t)App.showTutDetail(t);});});
+c.querySelectorAll('.del-btn').forEach(function(b){b.addEventListener('click',async function(e){e.stopPropagation();var id=this.dataset.id;if(!(await uiConfirm('确定要删除这篇教程吗？',{title:'删除教程',icon:'🗑',danger:true,okText:'删除'})))return;DB.delTut(id).then(function(){DB.addLog('删除教程','ID: '+shortId(id));toast('已删除');var target=(self._tab==='community'&&self._cmPane)?self._cmPane:document.getElementById('adminMain');self.renderTuts(target);}).catch(function(e){toast('删除失败: '+(e.message||''),'error');});});});
+c.querySelectorAll('.tutorial-card').forEach(function(card){card.addEventListener('click',async function(e){if(e.target.closest('button'))return;var id=this.dataset.id;var t=await self._loadTutFull(id,null);if(t)App.showTutDetail(t);});});
+},
+/* 列表只缓存短字段，正文按需按 id 单行拉取；失败时不打开编辑器，避免用空正文覆盖原文 */
+_loadTutFull:async function(id,btn){
+var old=btn?btn.textContent:'';
+if(btn){btn.disabled=true;btn.textContent='…';}
+try{
+var row=await DB.tutOne(id);
+if(!row)toast('❌ 教程内容加载失败，请稍后重试','error');
+return row||null;
+}finally{if(btn){btn.disabled=false;btn.textContent=old;}}
 },
 showTutDetail:function(t){
 var m=document.getElementById('detailModal');
@@ -4633,6 +4663,7 @@ self._renderMedia();
 if(self._tab==='drafts')self.renderDrafts(document.getElementById('adminMain'));
 };
 var closeAndReset=function(){
+DB._tul=null;DB._tulT=0;DB._tu=null;
 document.getElementById('tutEditModal').classList.add('hidden');
 self._stopAuto();
 self._vl=[];self._il=[];

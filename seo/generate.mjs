@@ -194,6 +194,9 @@ if (friendLinks.length) {
 // （6058916d / c298b689 的存储层数据已于 2026-11-03 经服务端探测确认干净，
 //   残留 FFD 纯属传输噪声，母本用于中和传输层损坏，不是源数据损坏。）
 const DATA_MASTERS = [
+  // Moom 教程（2026-12-17 新增）：长中文正文传输易损坏，母本兜底
+  { table: "tutorials", id: "00edded8-6e48-43c4-ad30-c1a981462d57", field: "content", file: "content-master-00edded8.txt" },
+  { table: "tutorials", id: "00edded8-6e48-43c4-ad30-c1a981462d57", field: "summary", file: "summary-master-00edded8.txt" },
   // Capture One 教程（2026-12-09 新增）：长中文正文传输易损坏，母本兜底
   { table: "tutorials", id: "5fe0ece5-6dd5-4b15-ae03-b3e56bf8784b", field: "content", file: "content-master-5fe0ece5.txt" },
   { table: "tutorials", id: "5fe0ece5-6dd5-4b15-ae03-b3e56bf8784b", field: "summary", file: "summary-master-5fe0ece5.txt" },
