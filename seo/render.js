@@ -607,10 +607,10 @@ try{var q=new URLSearchParams(location.search).get('q');if(q){inp.value=q;run();
 
   const html = head(
     "网站地图 - 全部软件与教程 | 乐哲软件",
-    `乐哲软件网站地图，收录全部 ${softs.length} 款软件详情页、${cats.length} 个分类聚合页与 ${tutorials.length} 篇图文教程的完整链接索引，方便搜索引擎抓取全站内容，也便于用户快速导航找到所需软件的下载页与安装教程，列表每日更新。`,
+    `乐哲软件网站地图，收录全部 ${softs.length} 款软件详情页、${cats.length} 个分类聚合页与 ${tutorials.length} 篇图文教程的完整链接索引，方便搜索引擎抓取全站内容，也便于用户快速导航找到所需软件的下载页与安装教程，列表每日更新，并按分类逐条列出软件名称与教程标题，附站内筛选搜索，内容随后台数据每日同步更新，方便访客与搜索引擎按图索骥。`,
     `${SITE}/sitemap.html`,
     "",
-    "noindex,follow"
+    "index,follow,max-image-preview:large"
   ) + `
 <main>
 <h1>网站地图</h1>
@@ -720,7 +720,7 @@ h2{font-size:17px;margin:32px 0 12px;padding-left:9px;border-left:3px solid #007
 
   const html = `${head(
     "页面未找到 - 乐哲软件",
-    "你访问的页面不存在，可能是软件已下架或链接已失效。可在页面内直接搜索软件名，或从热门推荐与分类目录继续浏览乐哲软件的全部内容。",
+    "你访问的页面不存在，可能是软件已下架、链接已失效或地址输入有误。本页为乐哲软件的 404 提示页，可直接在页面内搜索软件名称，或从热门推荐、全部分类目录与网站地图继续浏览，快速找到所需软件的下载页、安装教程与使用说明，避免从失效链接直接离开。乐哲软件持续整理常用电脑软件与实用图文教程，收录内容每日更新。",
     `${SITE}/`,
     css,
     "noindex,follow"

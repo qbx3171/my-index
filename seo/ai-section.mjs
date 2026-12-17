@@ -405,7 +405,7 @@ const QUICK_ENTRIES = [
 export function renderAiHub(collections, byCollection, recentTools = [], freshDay = "") {
   const title = "AI工具集大全 - 免费AI工具导航推荐2026 | 乐哲软件";
   const desc =
-    "AI工具集大全，收录ChatGPT等热门免费AI工具，按AI对话、写作、绘画图像、视频音频、编程开发、办公效率等场景分类整理，逐个标注收费模式与适用人群，帮你快速找到好用的工具。精选AI工具导航，持续增补更新，找AI工具收藏这一页就够了。";
+    "AI工具集大全，收录ChatGPT等热门免费AI工具，按AI对话、写作、绘画图像、视频音频、编程开发、办公效率等场景分类整理，逐个标注收费模式与适用人群，帮你快速找到好用的工具。精选AI工具导航，持续增补更新，找AI工具收藏这一页就够了。每个合集附官网入口、收费模式对比与挑选建议，适合一次看全再决定试哪款。";
   const canonical = `${SITE}/ai/index.html`;
   const hasContent = collections.length > 0;
   const totalCount = collections.reduce((n, c) => n + (byCollection[c.slug] || []).length, 0);
@@ -512,19 +512,25 @@ ${foot("aihub")}`;
 function plainText(s) {
   return String(s || "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
 }
-// 描述长度红线 100–165 字：后台 description 常年留空，光写「共精选 N 款」等于没说；
-// 统一在这里补齐到 100 字以上（垫句逐段加，保证够长），超长按标点收尾。
+// 描述长度红线 150–165 字：必应站长 2026-12-17 提示「元描述过短，建议 150-160 字符」，
+// 且原先 100 字红线会让描述被硬切成半句（「适合…」）。后台 description 常年留空，
+// 这里按真实数据垫句补到 150 字以上，超长优先按完整句号收尾，避免摘要里出现断句。
 function fitDesc(base, col) {
   const pads = [
     `本页为乐哲软件 AI 工具集「${col.name}」索引，逐个列出工具的定位、收费模式与官网入口，并附快速对比表和挑选建议，适合同类工具拿不定主意时先横向比一遍，内容随后台收录持续更新。`,
     `乐哲软件 AI 工具集按使用场景整理合集，逐个标注收费模式与适用人群，找同类工具先来这里横向对比，再决定试哪一款。`,
+    `收录以日常可用性为先，注册门槛低、中文支持好、免费额度够跑通完整流程的优先，纯套壳或长期无法访问的不收，列表随官网状态每日核对更新。`,
   ];
   let d = plainText(base).replace(/[。\s]+$/, "");
   for (const p of pads) {
-    if (d.length >= 100) break;
+    if (d.length >= 150) break;
     d = `${d}。${p}`;
   }
-  if (d.length > 165) d = d.slice(0, 160).replace(/[,，。;；、\s]+$/, "") + "…";
+  if (d.length > 165) {
+    const cut = d.slice(0, 165);
+    const last = cut.lastIndexOf("。");
+    d = last >= 150 ? cut.slice(0, last + 1) : cut.replace(/[,，。;；、\s]+$/, "") + "…";
+  }
   return d;
 }
 function buildCompare(col, tools) {

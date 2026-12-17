@@ -22,7 +22,6 @@ const SELF = /^https?:\/\/(www\.)?lezhesoft\.cn(\/.*)?$/i;
 
 const TOOL_PAGES = [
   "vip.html",
-  "sitemap.html",
   "copyright.html",
   "preview.html",
   "query.html",
@@ -30,7 +29,6 @@ const TOOL_PAGES = [
   "admin.html",
   "manager.html",
   "submanager.html",
-  "all.html",
 ];
 // 纯文本验证文件，不能加 title/description，属合理例外
 const TOKEN_FILES = ["baidu_verify_codeva-Vno5IVYRh1.html", "googleda30387aa8b4d7e3.html"];
@@ -95,7 +93,8 @@ for (const f of files) {
   }
 
   /* 2) canonical 必须自引用（noindex 工具页允许省略，但存在就必须正确）
-        all.html 是有意的跳转存根（noindex + JS 跳 sitemap.html），canonical 指向合并目标属设计，豁免
+        all.html 是有意的跳转存根（JS 跳 sitemap.html），canonical 指向合并目标属设计，豁免；
+        2026-12-17 按必应站长「重要页面不应使用 NOINDEX」建议移除其 noindex，改由 canonical 表达合并意图
         404.html 由 GitHub Pages 在任意不存在的路径上返回，不存在「自己的 URL」，
         canonical 固定指首页属设计，豁免 */
   const canonical = html.match(/<link\s+rel=["']canonical["']\s+href=["']([^"']+)["']/i)?.[1];
@@ -104,7 +103,7 @@ for (const f of files) {
     const want = "https://www.lezhesoft.cn/" + (f === "index.html" ? "" : f);
     if (canonical.replace(/\/$/, "") !== want.replace(/\/$/, ""))
       add(blocker, "canonical 非自引用", f, `${canonical} → 期望 ${want}`);
-  } else if (!noindex && !isToken) {
+  } else if (!canonical && !noindex && !isToken) {
     add(warn, "缺 canonical", f, "");
   }
 
