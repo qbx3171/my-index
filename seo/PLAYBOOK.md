@@ -142,7 +142,12 @@ sitemap lastmod 覆盖率、robots.txt 的 Sitemap 声明、首页 /cat/ 静态�
   - `seo/generate.mjs` 封面回写 PATCH 改用 `authHeaders()`（失败回落 anon 并告警）。
   - 新增 `seo/tutorial-insert.mjs`：每日教程入库走 authenticated（替代原来临时脚本用 anon INSERT），从母本文件读干净正文，带回读校验与 exit 2。
   - `security-check.mjs` 的 anon 写探测**保持 anon**（它就是要检测 anon 权限，不改）。
-- **待你执行（仅此一步需控制台权限）**：在 Supabase 控制台 SQL Editor **整段粘贴**执行 `seo/fix-tutorials-rls.sql`（2026-12-19 已升级为一键版：内置 DO 块自动遍历 pg_policies 删除所有含 anon/public 的写策略，**无需手动查/补策略名**；保留 anon 只读 + authenticated 可写）。执行前先在本地终端 `node seo/fix-tutorials-rls.mjs --check` 确认前置；执行后 `node seo/fix-tutorials-rls.mjs --verify` + `node seo/security-check.mjs --scan` 验证应显示 `tutorials: anon 只读 ✓`、结论通过。
+- **✅ 已根治（2026-12-19 14:28 完成验证）**：用户已在 Supabase SQL Editor 执行一键版 `seo/fix-tutorials-rls.sql`，本地复验三项全绿——
+  - `node seo/fix-tutorials-rls.mjs --verify`：`anon PATCH tutorials → 受影响 0 行 => ✓ 已只读（修复成功）`。
+  - `node seo/security-check.mjs --scan`：`tutorials: anon 只读 ✓`（历史首次由 ⚠ 转 ✓）、结论通过（BLOCKER 0）。
+  - `node seo/fix-tutorials-rls.mjs --check`：`authenticated PATCH tutorials 200/1 行 => ✓ 可写`（每日教程入库/封面回写未受影响）。
+  - 控制台复核 policies：`tutorials_auth_write`(ALL, {authenticated}) / `read_tutorials`(SELECT, {public}) / `tutorials_public_read`(SELECT, {anon,authenticated})——写策略角色中已无 anon。
+  - 结论：tutorials 表 anon 可写（存储型 XSS 风险）**已关闭**，此前的 sanitizeHtml 兜底继续保留为纵深防御。后续 security-check 应长期显示 `anon 只读 ✓`；若某日复现 `可写 ⚠`，说明 RLS 被误改，按本段步骤重新收紧。
 - ⚠️ 执行位置区分（2026-12-19 踩坑）：SQL 文件整段贴进 **Supabase 控制台 SQL Editor**；`node seo/...` 命令只能在**本地仓库终端**跑。切勿把聊天回复里的 bash 命令块（`#` 注释 / `node ...` 行）贴进 SQL Editor——会报 `42601: syntax error at or near "#"`（该报错无副作用，SQL 一条未执行）。
 - 注意：收紧后如有其它本机脚本仍用 anon 写 tutorials（如旧的临时插入脚本），需一并改用 `authHeaders()`。
 
