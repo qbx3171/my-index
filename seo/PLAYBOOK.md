@@ -506,3 +506,16 @@ node seo/audit.mjs                       # 护栏：rev wiring、快照 build �
 - **附带修复**：`index.html`/`preview.html` 写死的「今日 2 款新软件」占位改为中性「今日上新」（JS 会渲染真实数字，无 JS 时不再是虚假信息）。
 - **⚠️ 关键坑：main.js 缓存版本号**：`index.html:1574` 的 `<script src="/assets/main.js?v=20261221">` 版本号是**手工维护**、生成器不管。改了 main.js 但没改这个 v 值 → CDN 一直返回缓存旧 JS，修复“推了但不生效”。本次首推后线上仍误报，查出是 v=20261221 的 CDN 缓存命中旧版；把 v 改成 `20261219b` 强制失效后才生效。**以后任何 main.js 改动都必须同步改 index.html 的 `main.js?v=` 值**（原 v=20261221 是未来日期笔误）。线上验证：页面引用 v=20261219b、新 JS 含修复标记、轮询后 toasts=[]、0 pageerror。
 - 回归：qa 282/0、audit BLOCKER 0/WARN1、security BLOCKER 0（tutorials anon 只读✓）、移动端 90 断言 ALL PASS、图标回归 6/6 全过。
+
+## 2026-12-19 新功能：软件库每日自动上架（开源+不开源免费软件）
+- **需求**：每天自动上架 1-3 款软件，logo/截图跟 AI 工具一样站内自托管，开源+不开源免费都要，放到对应分类。用户后续追加口径：**新增「开源软件」分类，所有开源软件统一归入该分类**（不再按功能细分到开发工具/图像处理等），platforms 必须像既有上传一样标注 windows/mac/android。
+- **新增脚本**：
+  - `seo/soft-source.mjs`：候选源。开源走 GitHub topic 发现（匿名限额低，缓存 1 天）+ 精选免费软件种子池（SEEDS，含 platforms 实测标注）；只取「名称+官网+分类」，不抄介绍。输出 `seo/soft-pool.json`。开源统一 `category=开源软件`，原功能分类存 funcCat 供文案用。`--force` 强制刷新 GitHub。
+  - `seo/soft-daily-add.mjs`：每日添加。抓官网 meta description（英文meta→改用中文自写note，`preferChinese`）+ logo（og:image/apple-touch-icon/favicon）自托管到 `assets/soft-logos/<md5前10>.<ext>` + Playwright 官网首屏截图到 `assets/soft-shots/<md5前10>.jpg`；双写：① authenticated 真 INSERT 进 software 表 ② 写 `seo/soft-daily-extra.json` 干净母本。`--dry` 预览 / `--count N` 指定 / `--no-shot` 跳过截图。按 url/name/id 去重。
+  - `generate.mjs`：新增「软件每日追加层」——extra 里已在库的用干净母本治愈乱码（description 无条件以 extra 为准，因官网英文meta会转中文）；不在库的直接补入（入库失败兜底）。
+  - `render.js`：renderSoftPage 加「📸 产品截图」区（`.soft-shots`），screenshots 数组/字符串兼容，只取 http 图、过滤危险字符；新增分类页描述通用补充句（解决新分类只有1款时描述<100字）；`CAT_SLUGS` 加 `开源软件→kaiyuan-ruanjian`。
+  - `cover.mjs`：CATEGORY_ICON 加 `开源软件→🔓`。
+- **合规口径**：只收录开源或官网明确免费的软件，不收录破解/激活/绕过正版验证的商业软件；介绍只取官网 meta 或自写，不抄第三方评测站。
+- **⚠️ 已知限制（实测）**：authenticated JWT 对 software 表**能 INSERT、能读，但 UPDATE 被 RLS 静默拒绝**（PATCH 200 但 0 行受影响）。故入库后若需改 description 等字段，走 extra.json 母本覆盖（generate 时生效），后台直接改库可能不生效。这是站点既有 RLS 策略，非本次引入。
+- **首批量产（2026-12-19）**：QEMU（开源/开源软件/windows+mac）、IrfanView（免费/图像处理/windows），logo+截图站内自托管、真入库成功 2/0、0 乱码。新分类页 cat/kaiyuan-ruanjian.html 生成。
+- **回归**：qa 285 HTML/0 重复/0 短描述/0 乱码/0 死链、audit BLOCKER 0/WARN1、security BLOCKER 0、移动端 90 断言 ALL PASS、图标回归 6/6、幂等 md5 一致。

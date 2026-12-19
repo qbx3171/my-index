@@ -167,6 +167,46 @@ const isJunkSoft = (s) =>
   /^__/.test(String(s.name || "").trim()) || String(s.category || "").trim() === "测试";
 const softs = applyFixups(await sb("software?select=*&limit=1000")).filter((s) => !isJunkSoft(s));
 const tutorials = applyFixups(await sb("tutorials?select=*&limit=500"));
+
+// —— 软件每日追加层（2026-12-19）★★★ ——
+// 与 AI 工具 extra 层对称：soft-daily-extra.json 存干净母本，双重作用：
+//   ① 库里已有同 id/url 的软件 → 用 extra 干净文本治愈传输乱码（description/name/icon_url/screenshots 等）；
+//   ② 库里还没有（入库失败/后台未同步）→ 直接作为新行加入，保证站点一定有增量。
+// 元信息字段（_ 开头）不进入渲染。
+try {
+  const { readFileSync: rfs, existsSync: exf } = await import("node:fs");
+  const exPath = join(ROOT, "seo", "soft-daily-extra.json");
+  if (exf(exPath)) {
+    const ex = JSON.parse(rfs(exPath, "utf8"));
+    let added = 0, healed = 0;
+    const knownIds = new Set(softs.map((s) => s.id));
+    const knownUrls = new Set(softs.map((s) => String(s.download_url || "").trim()).filter(Boolean));
+    for (const e of (Array.isArray(ex.softs) ? ex.softs : [])) {
+      const row = softs.find((s) => s.id === e.id || (e.download_url && String(s.download_url || "").trim() === String(e.download_url).trim()));
+      if (row) {
+        for (const k of ["name", "description", "category", "icon_url", "screenshots", "download_url", "platforms"]) {
+          const ev = e[k];
+          const rv = row[k];
+          const dirty = (v) => typeof v === "string" && v.includes("\uFFFD");
+          const evDirty = Array.isArray(ev) ? ev.some(dirty) : dirty(ev);
+          // description：extra 是权威自写母本（官网英文 meta 会被 preferChinese 转中文），无条件以 extra 为准，
+          // 避免库里残留英文/乱码介绍；其余字段仅在库内乱码或截图缺失时用 extra 治愈。
+          const always = k === "description" && typeof ev === "string" && !evDirty;
+          if (!evDirty && (always || dirty(rv) || (k === "screenshots" && (!Array.isArray(rv) || !rv.length)))) {
+            row[k] = ev; healed++;
+          }
+        }
+        continue;
+      }
+      if (knownIds.has(e.id) || (e.download_url && knownUrls.has(String(e.download_url).trim()))) continue;
+      const clean = {};
+      for (const [k, v] of Object.entries(e)) if (!k.startsWith("_")) clean[k] = v;
+      softs.push(clean); knownIds.add(e.id); added++;
+    }
+    if (added) console.log(`软件每日追加层：合并 ${added} 款（来自 soft-daily-extra.json）`);
+    if (healed) console.log(`软件每日追加层：用 extra 母本治愈入库乱码 ${healed} 处`);
+  }
+} catch (e) { console.warn("软件每日追加层读取失败（不影响主流程）：" + e.message); }
 // 友情链接：表未建/读不到时降级为空数组，静态 HTML 保留原有友链兜底（不阻断生成）。
 let friendLinks = [];
 try {

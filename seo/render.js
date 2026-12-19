@@ -86,6 +86,7 @@ const CAT_SLUGS = {
   "系统镜像": "xitong-jingxiang",
   "虚拟机模拟器": "xuniji-moniqi",
   "驱动管理": "qudong-guanli",
+  "开源软件": "kaiyuan-ruanjian",
 };
 const catHash = (s) => {
   let h = 0;
@@ -198,6 +199,11 @@ header{position:sticky;top:0;z-index:90;background:rgba(255,255,255,.94);backdro
 @media(max-width:380px){.hd-brand{font-size:.92rem}.hd-mark{width:26px;height:26px;font-size:13px}}
 main{max-width:760px;margin:0 auto;padding:24px 20px}
 .meta{color:#666;font-size:14px;margin:6px 0 18px}.meta span{margin-right:14px}
+.soft-shots{margin:22px 0 6px}
+.soft-shots h2{font-size:1.05rem;margin:0 0 12px;color:#1c2333}
+.soft-shot-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.soft-shot-grid img{width:100%;aspect-ratio:16/10;object-fit:cover;border:1px solid #e5eaf2;border-radius:10px;background:#f7f9fc}
+@media(max-width:640px){.soft-shot-grid{grid-template-columns:1fr 1fr;gap:8px}}
 .btn{display:inline-block;background:#0077ff;color:#fff;padding:11px 28px;border-radius:8px;text-decoration:none;font-size:16px;margin:10px 0}
 .rel{margin-top:36px;border-top:1px solid #eee;padding-top:18px}
 .cta{margin-top:26px;padding:13px 16px;background:#f0f6ff;border:1px solid #d8e6ff;border-radius:9px;font-size:14px;line-height:1.9;color:#333}
@@ -287,6 +293,18 @@ const addImgAlt = (html, base) => {
 };
 
 /* ---------------- 软件详情页 ---------------- */
+
+// 软件详情页「产品截图」区：screenshots 为数组或逗号分隔字符串，只取站内/https 图片，防 XSS。
+function shotBlock(soft) {
+  let raw = soft.screenshots;
+  if (typeof raw === "string") { try { raw = JSON.parse(raw); } catch { raw = raw.split(/[\n,，]/); } }
+  const urls = (Array.isArray(raw) ? raw : []).map((u) => String(u || "").trim())
+    .filter((u) => /^https?:\/\//i.test(u) && !/["'<>\\]/.test(u)).slice(0, 8);
+  if (!urls.length) return "";
+  return `<section class="soft-shots"><h2>📸 ${esc(pick(soft, ["name"], "本软件"))} 产品截图</h2><div class="soft-shot-grid">` +
+    urls.map((u, i) => `<img src="${esc(u)}" alt="${esc(pick(soft, ["name"], "软件"))} 截图${i + 1}" loading="lazy" referrerpolicy="no-referrer">`).join("") +
+    `</div></section>`;
+}
 
 export function renderSoftPage(soft, related = [], opts = {}) {
   const id = pick(soft, ["id"]);
@@ -386,6 +404,7 @@ ${date ? `<span>更新：${esc(String(date).slice(0, 10))}</span>` : ""}
 </div>
 <p>${esc(description)}</p>
 ${downloadUrl ? `<a class="btn" href="${esc(downloadUrl)}" rel="nofollow">立即下载 ${esc(name)}</a>` : ""}
+${shotBlock(soft)}
 <p>${esc(name)}由乐哲软件收录整理。下载前请阅读软件许可协议；安装中如遇缺少运行库、报错代码等问题，请参考站内相关教程。</p>
 <div class="cta"><strong>本站软件全部免费下载。</strong>注册登录后可解锁更高速通道与更高的每日下载次数，完全免费，无需付费开通。<a href="${SITE}/">免费注册 →</a></div>
 ${relatedBlock(opts.mixedRelated ? "同类与热门软件" : "同分类软件", related)}${relatedBlock("相关教程", opts.tutorials || [])}
@@ -405,7 +424,7 @@ export function renderCategoryPage(category, rows = []) {
   // 「安卓软件」「实用工具」这类分类名本身已含"软件/工具"，再拼一次会出现「7款安卓软件软件」
   // 只认"软件/工具"结尾；「Adobe系列」「插件管理」这类仍需补"软件"，否则"17款Adobe系列"缺名词
   const noun = /(软件|工具)$/.test(category) ? "" : "软件";
-  const desc = `乐哲软件${category}分类页，共收录${rows.length}款${category}${noun}，涵盖${topNames.join("、")}等常用工具，每款软件均标注最新版本号、更新日期与平台兼容性，全部提供高速免费下载与详细安装教程，列表持续更新，帮助你快速找到合适的${category}${noun}。`;
+  const desc = `乐哲软件${category}分类页，共收录${rows.length}款${category}${noun}，涵盖${topNames.join("、")}等常用工具，每款软件均标注最新版本号、更新日期与平台兼容性，全部提供高速免费下载与详细安装教程，列表持续更新，帮助你快速找到合适的${category}${noun}。本站资源持续整理，页面附软件功能介绍与下载入口，可通过顶部搜索快速定位所需工具。`;
   // 分类导语：用真实数据拼，避免与其他分类页雷同（同时解决小分类正文过薄）
   const newest = rows[0] || {};
   const newestName = pick(newest, ["name"]);
