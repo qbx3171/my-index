@@ -499,3 +499,10 @@ node seo/audit.mjs                       # 护栏：rev wiring、快照 build �
 - `[x]` P2 缺结构化数据 3→2：sitemap.html（generate.mjs 产物）此前无 JSON-LD，在源头 `render.js` 的 `renderSitemapHtml()` 里给 head() 的 extra 参数注入 `WebSite`（含 `SearchAction` 站内搜索入口，target 指向 `/sitemap.html?q={search_term_string}`）+ `CollectionPage` 两段 JSON-LD。改后 2 个 ld 块 JSON.parse 均 OK，optimize noSchemaCount 3→2。剩余 2 页：all.html（第零步豁免的跳转存根）、community-new.html（用户手工维护页，不在 generate 产物内，不动）。改模板后复跑 qa/audit/optimize/security + 移动端 90 断言 + 图标回归 6/6 全过。
 - 教程增量：净盘CleanPilot（排期第 31 行补跑，12-10 排期，id 8847907f）。content/summary 母本已登记 DATA_MASTERS。
 - AI 工具增量 3 款：Lantay（cn/ai-bangong）、FakeYou（global/ai-shiping）、夸克PPT（cn/ai-bangong），双写入库成功 3/0，官网 logo + 官网截图齐全。
+
+## 2026-12-19 BUG 修复：「没上架却提示发现新软件上架」（commit 2009207 + aa3f81c）
+- **根因（线上 Playwright 实测复现）**：`assets/main.js` 的 5 分钟轮询器 `_lastCount=DB.getSoftware().length` 在 `DOMContentLoaded` 初始化，但 `<head>` 里 `fetch('/data/software.json')` 的 promise 还没 resolve，长度为 0；首次 `_poll()` 调 `loadAll(true)` 消费快照后变 165，`165!==0` 就弹「发现新软件上架！」——实际一条没上。每次刷新后切回标签页/等 5 分钟都会误报一次。
+- **修复**：`_lastCount=null` 起步，首次 poll 只建基线不提示；`_newCount===0`（数据未就绪）跳过；只有 `_newCount>_lastCount`（真实新增）才提示，减少（下架）静默。单测 4 场景 + 线上注入验证全过。
+- **附带修复**：`index.html`/`preview.html` 写死的「今日 2 款新软件」占位改为中性「今日上新」（JS 会渲染真实数字，无 JS 时不再是虚假信息）。
+- **⚠️ 关键坑：main.js 缓存版本号**：`index.html:1574` 的 `<script src="/assets/main.js?v=20261221">` 版本号是**手工维护**、生成器不管。改了 main.js 但没改这个 v 值 → CDN 一直返回缓存旧 JS，修复“推了但不生效”。本次首推后线上仍误报，查出是 v=20261221 的 CDN 缓存命中旧版；把 v 改成 `20261219b` 强制失效后才生效。**以后任何 main.js 改动都必须同步改 index.html 的 `main.js?v=` 值**（原 v=20261221 是未来日期笔误）。线上验证：页面引用 v=20261219b、新 JS 含修复标记、轮询后 toasts=[]、0 pageerror。
+- 回归：qa 282/0、audit BLOCKER 0/WARN1、security BLOCKER 0（tutorials anon 只读✓）、移动端 90 断言 ALL PASS、图标回归 6/6 全过。
