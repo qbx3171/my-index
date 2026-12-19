@@ -605,11 +605,33 @@ try{var q=new URLSearchParams(location.search).get('q');if(q){inp.value=q;run();
 })();
 </script>`;
 
+  const sitemapDesc = `乐哲软件网站地图，收录全部 ${softs.length} 款软件详情页、${cats.length} 个分类聚合页与 ${tutorials.length} 篇图文教程的完整链接索引，方便搜索引擎抓取全站内容，也便于用户快速导航找到所需软件的下载页与安装教程，列表每日更新，并按分类逐条列出软件名称与教程标题，附站内筛选搜索，内容随后台数据每日同步更新，方便访客与搜索引擎按图索骥。`;
+  // 2026-12-19 优化：sitemap.html 补 WebSite（含站内搜索入口）+ CollectionPage 结构化数据，optimize P2 缺 schema 3→2
+  const sitemapSchema =
+    jsonLd({
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      name: "乐哲软件",
+      url: `${SITE}/`,
+      potentialAction: {
+        "@type": "SearchAction",
+        target: { "@type": "EntryPoint", urlTemplate: `${SITE}/sitemap.html?q={search_term_string}` },
+        "query-input": "required name=search_term_string",
+      },
+    }) +
+    jsonLd({
+      "@context": "https://schema.org",
+      "@type": "CollectionPage",
+      name: "网站地图 - 全部软件与教程 | 乐哲软件",
+      description: sitemapDesc,
+      url: `${SITE}/sitemap.html`,
+      isPartOf: { "@type": "WebSite", name: "乐哲软件", url: `${SITE}/` },
+    });
   const html = head(
     "网站地图 - 全部软件与教程 | 乐哲软件",
-    `乐哲软件网站地图，收录全部 ${softs.length} 款软件详情页、${cats.length} 个分类聚合页与 ${tutorials.length} 篇图文教程的完整链接索引，方便搜索引擎抓取全站内容，也便于用户快速导航找到所需软件的下载页与安装教程，列表每日更新，并按分类逐条列出软件名称与教程标题，附站内筛选搜索，内容随后台数据每日同步更新，方便访客与搜索引擎按图索骥。`,
+    sitemapDesc,
     `${SITE}/sitemap.html`,
-    "",
+    sitemapSchema,
     "index,follow,max-image-preview:large"
   ) + `
 <main>

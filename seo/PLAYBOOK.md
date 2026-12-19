@@ -477,3 +477,9 @@ node seo/audit.mjs                       # 护栏：rev wiring、快照 build �
 
 - `[x]` 中望CAD（software id `msgtoerrakdp`）description 927 字，传输层随机截断高发（当日三次 generate 两次 exit 2、产物 `soft/msgtoerrakdp.html` 残留 FFFD）。数据库探测 3 连读均干净（927 字 0 FFFD），确认非源数据损坏而是抓取抖动。从干净快照 `data/software.json` 提取完整描述落盘 `seo/desc-master-msgtoerrakdp.txt`，并在 `generate.mjs` 的 `DATA_MASTERS` 登记 `{software, msgtoerrakdp, description}` 母本兜底。修复后连续两次 generate 均 exit 0、产物 0 乱码、幂等 diff=0，彻底消除该页非幂等隐患。
 - 教程增量：MuMuPlayer Pro（排期第 33 行补跑，见 XHS-PLAN）。optimize 仅剩 P3 装饰图 alt（禁改项保留），无其他可做安全项。
+
+## 2026-12-19 巡检优化记录（内容更新日）
+
+- `[x]` P2 缺结构化数据 3→2：sitemap.html（generate.mjs 产物）此前无 JSON-LD，在源头 `render.js` 的 `renderSitemapHtml()` 里给 head() 的 extra 参数注入 `WebSite`（含 `SearchAction` 站内搜索入口，target 指向 `/sitemap.html?q={search_term_string}`）+ `CollectionPage` 两段 JSON-LD。改后 2 个 ld 块 JSON.parse 均 OK，optimize noSchemaCount 3→2。剩余 2 页：all.html（第零步豁免的跳转存根）、community-new.html（用户手工维护页，不在 generate 产物内，不动）。改模板后复跑 qa/audit/optimize/security + 移动端 90 断言 + 图标回归 6/6 全过。
+- 教程增量：净盘CleanPilot（排期第 31 行补跑，12-10 排期，id 8847907f）。content/summary 母本已登记 DATA_MASTERS。
+- AI 工具增量 3 款：Lantay（cn/ai-bangong）、FakeYou（global/ai-shiping）、夸克PPT（cn/ai-bangong），双写入库成功 3/0，官网 logo + 官网截图齐全。

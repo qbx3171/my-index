@@ -309,6 +309,9 @@ const DATA_MASTERS = [
   { table: "tutorials", id: "17b8ad73-d920-42c7-818e-bf264f824464", field: "summary", file: "summary-master-17b8ad73.txt" },
   // 中望CAD（msgtoerrakdp）description 927 字，传输层随机截断高发（2026-12-16 三次生成两次 exit 2），母本兜底消除非幂等
   { table: "software", id: "msgtoerrakdp", field: "description", file: "desc-master-msgtoerrakdp.txt" },
+  // 净盘CleanPilot 教程（2026-12-19 补跑排期第 31 行，12-10 排期）：长中文正文传输易损坏，母本兜底
+  { table: "tutorials", id: "8847907f-c7aa-4ea7-9eb7-2219b926a382", field: "content", file: "content-master-8847907f.txt" },
+  { table: "tutorials", id: "8847907f-c7aa-4ea7-9eb7-2219b926a382", field: "summary", file: "summary-master-8847907f.txt" },
 ];
 const coveredByMaster = new Set();
 for (const m of DATA_MASTERS) {
