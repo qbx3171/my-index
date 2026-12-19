@@ -3949,20 +3949,30 @@ fbClose();
 setTimeout(function(){Achievement.check({silent:true});},1500);
 setTimeout(initPresence,800);
 (function(){
-  var _lastCount=DB.getSoftware().length;
+  /* 修复（2026-12-19）：「没上架却提示发现新软件上架」误报。
+     根因：旧代码在 DOMContentLoaded 时用 DB.getSoftware().length 初始化 _lastCount，
+     但此刻 <head> 里的 fetch('/data/software.json') 还没 resolve，长度为 0；
+     首次 _poll 调 loadAll(true) 消费快照后变 165，165!==0 就误报「发现新软件上架！」
+     —— 实际一条新软件都没上。改为：基线延迟到首次成功加载后才建立，且只有数量
+     「真实增加」才提示；首屏加载/下架减少都不提示。 */
+  var _lastCount=null;  // null=基线尚未建立（首屏数据未就绪）
   var _timer=null;
   async function _poll(){
     if(document.hidden)return;
     try{
       await DB.loadAll(true);
       var _newCount=DB.getSoftware().length;
-      if(_newCount!==_lastCount){
+      if(_newCount===0)return;                             // 数据未就绪（快照/REST 都失败）：不建基线不提示
+      if(_lastCount===null){_lastCount=_newCount;return;}  // 首次：只建基线，不提示
+      if(_newCount>_lastCount){                            // 只有新增才提示（减少=下架，不提示）
         _lastCount=_newCount;
         var _tc=document.getElementById('todayStackContainer');
         if(_tc&&!document.querySelector('.detail-overlay.open')){
           Render.renderTodayNew(_tc);
           toast('发现新软件上架！','success');
         }
+      }else if(_newCount<_lastCount){
+        _lastCount=_newCount;  // 下架：静默更新基线
       }
     }catch(e){}
   }
