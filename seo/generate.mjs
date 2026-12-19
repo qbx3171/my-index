@@ -26,6 +26,8 @@ import { DESC_OVERRIDES, NAME_OVERRIDES, CATEGORY_OVERRIDES } from "./overrides.
 import { norm, aliasesOf } from "./aliases.mjs";
 // 友链品牌图标：抓站点真实 logo 落到 assets/friend-logos/（2026-12-12）
 import { resolveLogos, readManifest } from "./friend-logos.mjs";
+// 后台 authenticated 写入通道（2026-12-19）：封面回写在 tutorials RLS 收紧后需 authenticated JWT
+import { authHeaders } from "./auth-write.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -402,18 +404,21 @@ if (newCovers.length) console.log(`新增教程封面：${newCovers.length} 张`
 
 // 封面回写数据库：站内前端（index.html）教程列表/详情直读 DB，
 // 只改静态页会导致「新教程在站内没有封面」，这里把封面地址同步进 tutorials.cover。
+// 2026-12-19：优先用后台 authenticated JWT（RLS 收紧后 anon 将无写权限），失败回落 anon 并告警。
+const coverWriteH = (await authHeaders({ Prefer: "return=minimal" })) || {
+  apikey: KEY,
+  Authorization: `Bearer ${KEY}`,
+  "Content-Type": "application/json",
+  Prefer: "return=minimal",
+};
+if (!(await authHeaders())) console.warn("⚠ 后台 authenticated 通道不可用，封面回写回落 anon（RLS 收紧后会失败，请检查 supabase-admin-auth.txt）");
 for (const t of tutorials) {
   if (!t.id || !t.cover) continue;
   if (coverBefore.get(t.id) === t.cover) continue;
   try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/tutorials?id=eq.${encodeURIComponent(t.id)}`, {
       method: "PATCH",
-      headers: {
-        apikey: KEY,
-        Authorization: `Bearer ${KEY}`,
-        "Content-Type": "application/json",
-        Prefer: "return=minimal",
-      },
+      headers: coverWriteH,
       body: JSON.stringify({ cover: t.cover }),
     });
     if (res.ok) console.log(`封面已回写数据库：${t.id}`);

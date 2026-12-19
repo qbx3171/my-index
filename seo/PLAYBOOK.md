@@ -135,6 +135,16 @@ sitemap lastmod 覆盖率、robots.txt 的 Sitemap 声明、首页 /cat/ 静态�
 4. 改完跑 `node seo/security-check.mjs`：`tutorials: anon 可写 ⚠` 应变成 `只读 ✓`；再跑一次 B1 写入流程确认服务端写入正常。
 5. 期间**不要**只把策略改成 insert-only：每日任务的封面回写走的是 PATCH，会立刻失败。
 
+**2026-12-19 更新——service key 路线作废，改用后台 authenticated 通道（已落地）**：
+- 实测 `seo/supabase-service-key.txt` 的 JWT 虽未过期、`aud=lezhesoft-d0g80z4vb0ac03c39`、`role=service_role`，但对站点 proxy 返回 **401 Invalid API key**（它指向的是另一套库，写不到站点）；REST 无 `exec_sql` RPC；已连接的 CloudBase PG 里也没有站点四表（只有社区表）。**所以上面 1~3 步里的 service key 方案在本环境行不通，不要再用它。**
+- 替代方案（已验证可行）：后台管理员账号 `daily-sync-bot@lezhesoft.local`（`seo/supabase-admin-auth.txt`）经 `auth/v1/token?grant_type=password` 拿 authenticated JWT，实测 `PATCH tutorials` 返回 200/1 行 = **可写**。收紧 RLS 后 authenticated 仍需可写，故写入通道已全部切到它：
+  - 新增 `seo/auth-write.mjs`：统一登录 + 带缓存的 authenticated headers，失败返回 null 让调用方降级。
+  - `seo/generate.mjs` 封面回写 PATCH 改用 `authHeaders()`（失败回落 anon 并告警）。
+  - 新增 `seo/tutorial-insert.mjs`：每日教程入库走 authenticated（替代原来临时脚本用 anon INSERT），从母本文件读干净正文，带回读校验与 exit 2。
+  - `security-check.mjs` 的 anon 写探测**保持 anon**（它就是要检测 anon 权限，不改）。
+- **待你执行（仅此一步需控制台权限）**：在 Supabase 控制台 SQL Editor 执行 `seo/fix-tutorials-rls.sql`（把 anon 收紧为只读、保留 authenticated 可写）。执行前先 `node seo/fix-tutorials-rls.mjs --check` 确认前置；SQL 里第 0 步会列出真实策略名，按实际名字补进 DROP；执行后 `node seo/fix-tutorials-rls.mjs --verify` + `node seo/security-check.mjs --scan` 验证应显示 `tutorials: anon 只读 ✓`、结论通过。
+- 注意：收紧后如有其它本机脚本仍用 anon 写 tutorials（如旧的临时插入脚本），需一并改用 `authHeaders()`。
+
 **数据侧防御：外部注入的测试/占位行（2026-12-07 新增）**
 2026-12-07 巡检发现 `software` 表被外部进程注入两条测试行（`__TEST_approve__` / `__VERIFY_20261207__C`，category=测试、download_url=example.com，created_at 08:00/08:12），若不过滤会发布假软件页 + 假「测试」分类。anon 对 software 只读（DELETE/PATCH 均 RLS 挡住），无法从库里删。已加两处窄过滤：① `generate.mjs` 读 software 后 `.filter(isJunkSoft)`（name 以 `__` 开头 或 category==='测试'）；② `assets/main.js` 的 `commitSnapshot()` 快照/REST 共用 choke point 同样过滤。判定条件命中数为 0 正常行，无误伤。后续若库里出现新测试行，同一规则自动覆盖；根治需站长在 Supabase 后台删除这些行（anon 无权限）。
 
