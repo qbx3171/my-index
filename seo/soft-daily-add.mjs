@@ -9,6 +9,7 @@
 //   node seo/soft-daily-add.mjs --count 2   指定数量（1-5）
 //   node seo/soft-daily-add.mjs --dry       只预览，不写文件、不入库
 //   node seo/soft-daily-add.mjs --no-shot   跳过官网截图（跨境超时快跑）
+//   node seo/soft-daily-add.mjs --names QQ,钉钉,飞书   按名称精准上架指定软件（逗号分隔，模糊匹配）
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -25,6 +26,8 @@ const DRY = ARGS.includes("--dry");
 const NO_SHOT = ARGS.includes("--no-shot");
 const CI = ARGS.indexOf("--count");
 const COUNT = CI >= 0 ? Math.max(1, Math.min(5, Number(ARGS[CI + 1]) || 1)) : 0;
+const NI = ARGS.indexOf("--names");
+const NAMES = NI >= 0 ? String(ARGS[NI + 1] || "").split(/[,，]/).map((s) => s.trim()).filter(Boolean) : [];
 
 function creds() {
   const h = readFileSync(join(ROOT, "index.html"), "utf8");
@@ -103,8 +106,11 @@ async function detectVersion(p, html) {
   // 官网 HTML：优先 meta[name=version] / 常见 "Version 1.2.3" 文本
   const mv = metaTag(html, ["version", "software-version", "og:software:version"]);
   if (/^\d[\w.\-]{1,23}$/.test(mv)) return mv;
-  const m = /(?:version|v)\s*[:：]?\s*(\d+\.\d+(?:\.\d+)?(?:[-.]?\w+)?)/i.exec(String(html || "").slice(0, 200000));
-  if (m) return m[1];
+  // 2026-12-21 修正：旧正则会误抓前端资源 hash（如 style.css?v=3.25C12、?v=16.5943C0）当版本号。
+  // 版本号必须是「纯数字点分」序列，后接的字母后缀只允许 -beta/-rc/-preview 等连字符形式，
+  // 且不得紧跟大小写字母/数字（C0、l6、H 这类就是资源 hash）。同时排除 =v=/?v= 这类查询串前缀。
+  const m = /(?:version|ver)\s*[:：]?\s*(\d+\.\d+(?:\.\d+)*(?:[-][a-zA-Z0-9]+)?)(?![a-zA-Z0-9])/i.exec(String(html || "").slice(0, 200000));
+  if (m && !/\d\.[0-9a-fA-F]*[a-zA-Z]\d/.test(m[1])) return m[1];
   return "";
 }
 // 由官网 homepage 反查 GitHub owner/repo（走 GitHub 搜索 API，限额内；失败返回空）
@@ -274,7 +280,21 @@ async function githubReadmeShot(p, name) {
   if (!remaining.length) { console.log("候选池已全部上架或无新软件可加。"); process.exit(0); }
 
   const count = COUNT || (1 + Math.floor(Math.random() * 3)); // 默认 1-3
-  const picked = pickMixed(remaining, count);
+  let picked;
+  if (NAMES.length) {
+    // 按名称精准匹配（模糊包含，忽略大小写/空格），保持用户给定顺序；未命中的如实报告
+    picked = [];
+    const miss = [];
+    for (const want of NAMES) {
+      const key = normName(want);
+      const hit = remaining.find((p) => normName(p.name).includes(key) || key.includes(normName(p.name)));
+      if (hit) picked.push(hit); else miss.push(want);
+    }
+    if (miss.length) console.warn(`  ⚠ 未找到或已上架，跳过：${miss.join("、")}`);
+    if (!picked.length) { console.log("指定的软件均不可用，未上架任何软件。"); process.exit(0); }
+  } else {
+    picked = pickMixed(remaining, count);
+  }
   console.log(`本次取 ${picked.length} 款（开源 ${picked.filter((p) => p.kind === "open").length} / 免费 ${picked.filter((p) => p.kind !== "open").length}）：`);
 
   let browser = null, page = null;

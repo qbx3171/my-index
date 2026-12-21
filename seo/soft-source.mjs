@@ -58,6 +58,21 @@ export const SEEDS = [
   { name: "Zotero", url: "https://www.zotero.org/", category: "办公软件", kind: "free", note: "免费文献管理工具，可抓取网页与 PDF 元数据，自动整理参考文献，科研写作常用。" },
   { name: "Telegram", url: "https://telegram.org/", category: "实用工具", kind: "free", note: "跨平台即时通讯软件，消息同步快、支持大文件传输与多设备登录，个人使用免费。" },
   { name: "MuPDF Viewer", url: "https://mupdf.com/", category: "办公软件", kind: "free", note: "轻量 PDF 阅读器，渲染速度快、占用小，支持 PDF 等文档格式浏览。" },
+  // —— 国内长期免费软件（kind=free，不开源按功能分类；region=cn，官网国内可访问）——
+  { name: "QQ", url: "https://im.qq.com/", category: "实用工具", kind: "free", region: "cn", note: "腾讯出品的跨平台即时通讯软件，支持文字、语音、视频通话与大文件传输，个人使用免费。" },
+  { name: "钉钉", url: "https://www.dingtalk.com/", category: "办公软件", kind: "free", region: "cn", note: "阿里巴巴出品的企业协作平台，支持群组聊天、视频会议、考勤打卡与审批，基础功能免费。" },
+  { name: "飞书", url: "https://www.feishu.cn/", category: "办公软件", kind: "free", region: "cn", note: "字节跳动出品的协作办公套件，集成即时沟通、云文档、日历与视频会议，个人与团队免费使用。" },
+  { name: "搜狗输入法", url: "https://shurufa.sogou.com/", category: "实用工具", kind: "free", region: "cn", note: "国内主流中文输入法，词库丰富、支持云联想与皮肤更换，个人免费使用。" },
+  { name: "火绒安全", url: "https://www.huorong.cn/", category: "实用工具", kind: "free", region: "cn", note: "国产轻量安全软件，提供病毒查杀、弹窗拦截与系统防护，个人版免费且无广告骚扰。" },
+  { name: "百度网盘", url: "https://pan.baidu.com/", category: "实用工具", kind: "free", region: "cn", note: "百度出品的云存储服务，支持文件备份、分享与多端同步，注册即可免费使用基础空间。" },
+  { name: "福昕PDF阅读器", url: "https://www.foxit.com.cn/", category: "办公软件", kind: "free", region: "cn", note: "国产 PDF 阅读器，支持 PDF 浏览、注释与格式转换，免费版满足日常文档查看需求。" },
+  { name: "格式工厂", url: "https://www.pcfreetime.com/", category: "媒体工具", kind: "free", region: "cn", note: "国产全能格式转换工具，支持视频、音频、图片格式互转与压缩，个人免费使用。" },
+  { name: "剪映", url: "https://www.capcut.cn/", category: "媒体工具", kind: "free", region: "cn", note: "字节跳动出品的视频剪辑软件，内置丰富模板、滤镜与字幕特效，专业版个人免费。" },
+  { name: "ToDesk", url: "https://www.todesk.com/", category: "实用工具", kind: "free", region: "cn", note: "国产远程控制软件，支持远程桌面、文件传输与无人值守，个人版免费使用。" },
+  { name: "腾讯会议", url: "https://meeting.tencent.com/", category: "办公软件", kind: "free", region: "cn", note: "腾讯出品的视频会议工具，支持多人会议、屏幕共享与实时协作，基础功能免费。" },
+  { name: "网易云音乐", url: "https://music.163.com/", category: "媒体工具", kind: "free", region: "cn", note: "网易出品的音乐流媒体平台，支持在线听歌、歌单管理与评论区互动，桌面客户端免费下载。" },
+  { name: "向日葵远程控制", url: "https://sunlogin.oray.com/", category: "实用工具", kind: "free", region: "cn", note: "贝锐科技出品的远程控制软件，支持远程桌面、远程开机与文件管理，个人版免费。" },
+  { name: "WPS Office", url: "https://www.wps.cn/", category: "办公软件", kind: "free", region: "cn", note: "金山办公出品的全平台办公套件，包含文字、表格、演示与 PDF，个人版免费使用。" },
 ];
 
 // 种子软件实际支持平台（按官网）：win=仅Windows / mac=仅Mac / both=跨平台 / android
@@ -69,6 +84,12 @@ const SEED_PLATFORM = {
   "LibreOffice": "both", "Thunderbird": "both", "KeePass": "both", "SumatraPDF": "win",
   "VirtualBox": "both", "QEMU": "both", "Firefox": "both", "Brave": "both", "Zotero": "both",
   "Telegram": "both", "MuPDF Viewer": "both",
+  // 国内免费软件平台（按官网实际）：QQ/钉钉/飞书/腾讯会议/WPS/网易云/百度网盘/ToDesk/向日葵 均有 mac 版
+  "QQ": "both", "钉钉": "both", "飞书": "both", "腾讯会议": "both", "WPS Office": "both",
+  "网易云音乐": "both", "百度网盘": "both", "ToDesk": "both", "向日葵远程控制": "both",
+  "福昕PDF阅读器": "both", "剪映": "both",
+  // 仅 Windows：搜狗输入法、火绒安全、格式工厂（官网主推 Windows 版）
+  "搜狗输入法": "win", "火绒安全": "win", "格式工厂": "win",
 };
 function platformsOf(p) {
   if (p.category === "安卓软件") return ["android"];
