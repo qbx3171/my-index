@@ -52,6 +52,13 @@
 | 33 | 2026-12-12 | 六 | Mac上跑安卓，我试了这几款 | 合集 | MuMuPlayer Pro 网易MuMu安卓模拟器 | MuMuPlayer Pro使用教程：Mac上安卓模拟器的安装与多开 | 已写 2026-12-16 · 17b8ad73（补跑：12-12 排期） |
 | 34 | 2026-12-13 | 日 | 文件找不到？秒搜靠它 | 痛点 | Everything | Everything使用教程：文件名秒搜与搜索语法入门 | 已写 2026-12-15 · 6fbb5d6c（补跑：12-13 排期） |
 | 35 | 2026-12-14 | 一 | AI修图实测：Luminar Neo | AI实测 | Luminar Neo AI照片编辑 绿色便携版 | Luminar Neo使用教程：AI照片编辑的常用调整流程 | 已写 2026-12-14 · 58c3883e |
+| 36 | 2026-12-21 | 一 | AI放大实测：模糊老照片能救回来吗 | AI实测 | Topaz Gigapixel AI图片无损缩放 | Topaz Gigapixel AI使用教程：AI图片放大与老照片修复实测 | 已写 2026-12-21 · 6c9db15d |
+| 37 | 2026-12-23 | 三 | Mac下载视频，我只用这一个 | Mac向 | Downie 4 - Mac在线视频下载软件 支持主流视频网站 | Downie 4使用教程：Mac在线视频下载与4K画质设置 | 待写 |
+| 38 | 2026-12-25 | 五 | 桌面图标乱？一秒归位 | 人设 | 酷呆桌面 - 桌面图标整理工具 支持置顶桌面 系统占用少 | 酷呆桌面使用教程：桌面图标分组整理与方框映射 | 待写 |
+| 39 | 2026-12-27 | 日 | Mac读写U盘，不用格式化 | 痛点 | 赤友 NTFS for Mac 助手 8 - NTFS 移动硬盘/U 盘读写工具 支持 macOS 26 | 赤友NTFS for Mac助手使用教程：Mac读写NTFS硬盘设置 | 待写 |
+| 40 | 2026-12-29 | 二 | 电脑越用越卡？清一遍就好 | 隐藏技巧 | IObit AdvancedSystemCare Pro 系统优化清理 | Advanced SystemCare使用教程：系统清理优化与隐藏设置 | 待写 |
+| 41 | 2026-12-31 | 四 | 下载慢？换个思路就快了 | 避坑 | IDM - Windows高速下载软件 internet download manager | IDM使用教程：下载加速配置与浏览器接管避坑 | 待写 |
+| 42 | 2027-01-02 | 六 | 免费剪辑软件里的一匹黑马 | 合集 | FilmCraft 跨平台非线性视频编辑器 | FilmCraft使用教程：开源非线性视频剪辑入门 | 待写 |
 
 ## 三、7 天方向轮换模板（表用尽时按此续排）
 
@@ -90,3 +97,4 @@
 - 2026-11-26 软件池标记复核：按现状（26 篇教程中 23 篇为软件教程）把已覆盖的 13 款改标 ✓；同日修 seo/tutorial-pick.mjs 未套用展示名覆盖表、导致排期软件误判「不在库」的问题（Driver Booster / Bandizip 同类），覆盖表已抽到 seo/overrides.mjs 与 generate.mjs 共用。
 - 2026-11-27 续排：第 22~28 行（11-28 ~ 12-04）按 7 天方向轮换模板生成，选题软件均经 software 表核实存在（7-Zip / Everything 为补 11-21、11-15/11-22 跳过行的同题重排；Topaz Video AI、CorelDRAW、VMware Fusion、PDF-XChange Editor、Permute 4 为各方向未覆盖款）。同日「是否已有教程」判定改为别名集口径（与页面互链同一套 seo/aliases.mjs），并修掉 `windows` 泛词别名造成的 Parallels 教程页错链。
 - 2026-12-07 续排：第 29~35 行（12-08 ~ 12-14）按 7 天方向轮换模板生成，选题软件均经 software 表核实在库且无教程（微软Office 2024 / Capture One / 净盘CleanPilot / Moom / MuMuPlayer Pro / Everything / Luminar Neo）。12-04 那行（Permute 4）因 12-04~12-06 无运行，于 12-07 补跑并写实际完成日期；新行从下一可执行日 12-08 起排，避免过去日期。
+- 2026-12-21 续排：第 36~42 行按「隔一天更新」约定对齐实际内容更新日（12-21/23/25/27/29/31、2027-01-02，均为基准 12-17 起偶数天差），避免过去日期残留待写行；7 款选题软件均来自 tutorial-pick 候选池（已核实在库且无教程）。第 36 行 Topaz Gigapixel AI 对应周一「AI实测」方向。
