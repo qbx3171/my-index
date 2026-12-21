@@ -212,6 +212,47 @@ async function grabShot(page, url, name) {
     return `${SITE}/assets/soft-shots/${key}.jpg`;
   } catch (e) { console.warn(`  ⚠ 截图失败 ${name}: ${e.message.slice(0, 70)}`); return ""; }
 }
+// 官网截图失败时的兜底：GitHub 开源项目从 README 提取第一张产品图（走 api.github.com contents 接口，base64），
+// 自托管到 assets/soft-shots/<md5前10>.png。跨境站点官网常超时，README 图是可靠的产品截图来源。
+async function githubReadmeShot(p, name) {
+  if (p.source !== "github") return "";
+  try {
+    const repo = await repoFromHomepage(p.url);
+    if (!repo) return "";
+    const rr = await fetch(`https://api.github.com/repos/${repo}/readme`, {
+      headers: { Accept: "application/vnd.github+json", "User-Agent": "lezhesoft-shot" },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!rr.ok) return "";
+    const rj = await rr.json();
+    const md = rj.content ? Buffer.from(rj.content, "base64").toString("utf8") : "";
+    // 取前 3 张图，优先 .png/.jpg，跳过 badge/shield 等小图
+    const imgs = [...md.matchAll(/!\[[^\]]*\]\(([^)\s]+)\)/g)].map((m) => m[1].replace(/^<|>$/g, ""))
+      .filter((u) => /^https?:\/\//.test(u) && !/(badge|shield|img\.shields|travis|codecov|license)/i.test(u)).slice(0, 3);
+    for (const img of imgs) {
+      // 用 api contents 接口取 base64（避开 raw.githubusercontent 的 SSL 阻断）
+      const m = /github\.com\/([^/]+)\/([^/]+)\/raw\/([^/]+)\/(.+)$/i.exec(img);
+      if (!m) continue;
+      const [, owner, repoName, branch, path] = m;
+      const cr = await fetch(`https://api.github.com/repos/${owner}/${repoName}/contents/${path}?ref=${encodeURIComponent(branch)}`, {
+        headers: { Accept: "application/vnd.github+json", "User-Agent": "lezhesoft-shot" },
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!cr.ok) continue;
+      const cj = await cr.json();
+      const buf = cj.content ? Buffer.from(cj.content, "base64") : null;
+      if (!buf || buf.length < 8000 || buf.length > 3 * 1024 * 1024) continue;
+      const sz = imageSize(buf);
+      if (sz && (sz.w < 400 || sz.h < 200)) continue; // 太小不是产品图
+      const key = createHash("md5").update(img).digest("hex").slice(0, 10);
+      const ext = buf.slice(1, 4).toString() === "PNG" ? "png" : "jpg";
+      if (!DRY) { mkdirSync(SHOT_DIR, { recursive: true }); writeFileSync(join(SHOT_DIR, `${key}.${ext}`), buf); }
+      console.log(`  ℹ README 截图兜底：${name} → ${sz ? sz.w + 'x' + sz.h : ext}`);
+      return `${SITE}/assets/soft-shots/${key}.${ext}`;
+    }
+  } catch (e) { console.warn(`  ⚠ README 截图兜底失败 ${name}: ${e.message.slice(0, 60)}`); }
+  return "";
+}
 
 (async () => {
   // 候选池（离线种子 + GitHub 缓存）
@@ -265,6 +306,7 @@ async function grabShot(page, url, name) {
       else if (logo) src = "logo-only";
     } catch (e) { console.warn(`  ⚠ 抓取失败 ${p.name}: ${e.message.slice(0, 60)}`); }
     if (page) shot = await grabShot(page, p.url, p.name);
+    if (!shot && !NO_SHOT && !DRY) shot = await githubReadmeShot(p, p.name);
     const today = new Date().toISOString().slice(0, 10);
     const soft = {
       id: stableId(p.url),
