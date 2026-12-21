@@ -1286,7 +1286,8 @@ function allItems(){
     else cat='讨论';
     list.push({type:'discuss',id:x.id,title:d.title||'社区讨论',summary:d.text||d.title,cat:cat,likes:x.likes||0,replies:rc[String(x.id)]||0,pinned:!!x.is_pinned,time:x.created_at,uid:x.user_id,raw:x});
   });
-  DS.software.forEach(function(x){list.push({type:'news',id:x.id,title:x.name,summary:x.description||'',cat:x.category||'软件',downloads:x.downloads||0,views:x.views||0,icon:x.icon_url||null,time:x.created_at,raw:x});});
+  /* 开源软件统一只在软件库/开源分类页展示，不进社区资讯流（避免社区卡片出现「开源软件」标签） */
+  DS.software.forEach(function(x){if(String(x.category||'').indexOf('开源软件')>=0)return;list.push({type:'news',id:x.id,title:x.name,summary:x.description||'',cat:x.category||'软件',downloads:x.downloads||0,views:x.views||0,icon:x.icon_url||null,time:x.created_at,raw:x});});
   (DS.announcements||[]).forEach(function(x){list.push({type:'notice',id:x.id,title:cleanTitle(x.title)||'社区公告',summary:textOf(x.content||''),cat:'公告',pinned:!!x.pinned,time:x.created_at,raw:x});});
   list.sort(function(a,b){
     var ap=((a.type==='notice'||a.type==='qa'||a.type==='discuss')&&a.pinned)?1:0,bp=((b.type==='notice'||b.type==='qa'||b.type==='discuss')&&b.pinned)?1:0;
