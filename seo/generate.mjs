@@ -184,14 +184,19 @@ try {
     for (const e of (Array.isArray(ex.softs) ? ex.softs : [])) {
       const row = softs.find((s) => s.id === e.id || (e.download_url && String(s.download_url || "").trim() === String(e.download_url).trim()));
       if (row) {
-        for (const k of ["name", "description", "category", "icon_url", "screenshots", "download_url", "platforms"]) {
+        for (const k of ["name", "description", "category", "icon_url", "screenshots", "download_url", "platforms", "version"]) {
           const ev = e[k];
           const rv = row[k];
           const dirty = (v) => typeof v === "string" && v.includes("\uFFFD");
           const evDirty = Array.isArray(ev) ? ev.some(dirty) : dirty(ev);
           // description：extra 是权威自写母本（官网英文 meta 会被 preferChinese 转中文），无条件以 extra 为准，
-          // 避免库里残留英文/乱码介绍；其余字段仅在库内乱码或截图缺失时用 extra 治愈。
-          const always = k === "description" && typeof ev === "string" && !evDirty;
+          //   避免库里残留英文/乱码介绍。
+          // icon_url：每日追加软件抓的站内图标是权威母本（库里可能残留 1200x600 横幅 og:image），无条件以 extra 为准，
+          //   否则后台 UPDATE 被 RLS 拒绝时无法把横幅换成真图标。
+          // version：版本号跟随官网/release，无条件以 extra 为准。
+          // 其余字段仅在库内乱码或截图缺失时用 extra 治愈。
+          const authoritative = ["description", "icon_url", "version"].includes(k);
+          const always = authoritative && typeof ev === "string" && !evDirty && ev.length > 0;
           if (!evDirty && (always || dirty(rv) || (k === "screenshots" && (!Array.isArray(rv) || !rv.length)))) {
             row[k] = ev; healed++;
           }
