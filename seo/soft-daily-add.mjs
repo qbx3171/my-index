@@ -79,6 +79,46 @@ function preferChinese(meta, note) {
   if (latinRatio(meta) > 0.5 && isZh(note)) return note;
   return meta || note;
 }
+// 版本号抓取：① 候选池直给 version ② GitHub 开源项目取最新 release tag ③ 官网 HTML 正则提取
+// 只认语义化/常见版本号形态，抓不到返回空串（不臆造）
+async function detectVersion(p, html) {
+  if (p.version) return String(p.version).trim();
+  // GitHub 候选：从 homepage 反推 owner/repo（source=github 且 note 含 GitHub 星标），用 releases/latest
+  if (p.source === "github") {
+    try {
+      const repo = await repoFromHomepage(p.url);
+      if (repo) {
+        const r = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
+          headers: { Accept: "application/vnd.github+json", "User-Agent": "lezhesoft-soft-ver" },
+          signal: AbortSignal.timeout(8000),
+        });
+        if (r.ok) {
+          const j = await r.json();
+          const tag = String(j.tag_name || "").replace(/^v/i, "").trim();
+          if (/^\d/.test(tag) && tag.length <= 24) return tag;
+        }
+      }
+    } catch {}
+  }
+  // 官网 HTML：优先 meta[name=version] / 常见 "Version 1.2.3" 文本
+  const mv = metaTag(html, ["version", "software-version", "og:software:version"]);
+  if (/^\d[\w.\-]{1,23}$/.test(mv)) return mv;
+  const m = /(?:version|v)\s*[:：]?\s*(\d+\.\d+(?:\.\d+)?(?:[-.]?\w+)?)/i.exec(String(html || "").slice(0, 200000));
+  if (m) return m[1];
+  return "";
+}
+// 由官网 homepage 反查 GitHub owner/repo（走 GitHub 搜索 API，限额内；失败返回空）
+async function repoFromHomepage(homepage) {
+  try {
+    const host = new URL(homepage).hostname.replace(/^www\./, "");
+    const r = await fetch(`https://api.github.com/search/repositories?q=${encodeURIComponent(host + " in:homepage")}&per_page=3`, {
+      headers: { Accept: "application/vnd.github+json", "User-Agent": "lezhesoft-soft-ver" },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (r.ok) { const j = await r.json(); if (j.items && j.items[0]) return j.items[0].full_name; }
+  } catch {}
+  return "";
+}
 function stableId(url) {
   const h = createHash("md5").update(url).digest("hex");
   return h.slice(0, 24); // 软件库现有 id 为 24 位 hex，保持一致
@@ -102,8 +142,45 @@ function pickMixed(remaining, count) {
   return out;
 }
 
+// 读图片像素尺寸（png/jpeg/gif/webp/bmp 头），用于拒绝「社交横幅当图标」；解析不出返回 null（视为可疑，按尺寸比兜底）
+function imageSize(buf) {
+  try {
+    if (buf.length > 24 && buf[0] === 0x89 && buf.slice(1, 4).toString() === "PNG")
+      return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) };
+    if (buf.length > 10 && buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46)
+      return { w: buf.readUInt16LE(6), h: buf.readUInt16LE(8) };
+    if (buf.length > 26 && buf[0] === 0x42 && buf[1] === 0x4d)
+      return { w: buf.readUInt32LE(18), h: buf.readUInt32LE(22) };
+    if (buf.length > 12 && buf.slice(0, 4).toString() === "RIFF" && buf.slice(8, 12).toString() === "WEBP") {
+      const fmt = buf.slice(12, 16).toString();
+      if (fmt === "VP8X") return { w: 1 + buf.readUIntLE(24, 3), h: 1 + buf.readUIntLE(27, 3) };
+      if (fmt === "VP8 ") return { w: buf.readUInt16LE(26) & 0x3fff, h: buf.readUInt16LE(28) & 0x3fff };
+      if (fmt === "VP8L") { const b = buf.readUInt32LE(21); return { w: (b & 0x3fff) + 1, h: ((b >> 14) & 0x3fff) + 1 }; }
+    }
+    if (buf.length > 4 && buf[0] === 0xff && buf[1] === 0xd8) {
+      let o = 2;
+      while (o + 9 < buf.length) {
+        if (buf[o] !== 0xff) { o++; continue; }
+        const m = buf[o + 1];
+        if (m === 0xd8 || m === 0xd9 || (m >= 0xd0 && m <= 0xd7)) { o += 2; continue; }
+        const len = buf.readUInt16BE(o + 2);
+        if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc)
+          return { w: buf.readUInt16BE(o + 7), h: buf.readUInt16BE(o + 5) };
+        o += 2 + len;
+      }
+    }
+  } catch {}
+  return null;
+}
+// 图标形状判定：宽高比在 0.5~2 之间、且非超宽横幅（w/h<=2.2 且 h/w<=2.2），最大边<=1024
+function iconShaped(size) {
+  if (!size || !size.w || !size.h) return false;
+  const ratio = size.w / size.h;
+  return ratio >= 0.5 && ratio <= 2.2 && Math.max(size.w, size.h) <= 1024;
+}
 // 自托管官网 logo：下载到 assets/soft-logos/<md5前10>.<ext>，返回站内 URL；失败返回空串（前端走字母封面）
-async function localizeLogo(url, name) {
+// enforceIcon=true 时拒绝横幅图（og:image 常是 1200x600 社交大图），保证落到 soft-logos 的是真图标
+async function localizeLogo(url, name, enforceIcon = false) {
   try {
     const r = await fetch(url, { headers: { "user-agent": "Mozilla/5.0 (compatible; lezhesoft-logo-sync)" }, signal: AbortSignal.timeout(18000) });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -114,6 +191,10 @@ async function localizeLogo(url, name) {
     const ext = type.includes("png") ? "png" : type.includes("jpeg") ? "jpg" : type.includes("webp") ? "webp"
       : type.includes("gif") ? "gif" : type.includes("svg") ? "svg" : type.includes("ico") ? "ico"
       : ((url.split("?")[0].match(/\.(png|jpe?g|webp|gif|svg|ico)$/i) || [])[1] || "png").toLowerCase();
+    if (enforceIcon && ext !== "svg") {
+      const sz = imageSize(buf);
+      if (sz && !iconShaped(sz)) throw new Error(`非图标尺寸 ${sz.w}x${sz.h}`);
+    }
     const key = createHash("md5").update(url).digest("hex").slice(0, 10);
     const file = `${key}.${ext === "jpeg" ? "jpg" : ext}`;
     if (!DRY) { mkdirSync(LOGO_DIR, { recursive: true }); writeFileSync(join(LOGO_DIR, file), buf); }
@@ -166,12 +247,20 @@ async function grabShot(page, url, name) {
 
   const softs = [];
   for (const p of picked) {
-    let intro = p.note, src = "fallback", logo = "", shot = "";
+    let intro = p.note, src = "fallback", logo = "", shot = "", version = "";
     try {
       const { html, finalUrl } = await fetchText(p.url);
+      version = await detectVersion(p, html);
+      if (version) console.log(`  ℹ 版本号：${p.name} → ${version}`);
       const desc = metaTag(html, ["description", "og:description", "twitter:description"]);
-      const cands = [metaTag(html, ["og:image", "twitter:image"]), linkIcon(html), "/favicon.ico"].map((u) => u && abs(u, finalUrl)).filter(Boolean);
-      for (const c of cands) { if (await isImage(c)) { logo = await localizeLogo(c, p.name); if (logo) break; } }
+      // 图标优先 favicon 类（正方形真图标），og:image 放最后且必须过尺寸校验（常是 1200x600 社交横幅，不能当图标）
+      const iconCands = [linkIcon(html), "/favicon.ico"].map((u) => u && abs(u, finalUrl)).filter(Boolean);
+      const ogCand = metaTag(html, ["og:image", "twitter:image"]);
+      for (const c of iconCands) { if (await isImage(c)) { logo = await localizeLogo(c, p.name, false); if (logo) break; } }
+      if (!logo && ogCand) {
+        const ogUrl = abs(ogCand, finalUrl);
+        if (ogUrl && await isImage(ogUrl)) logo = await localizeLogo(ogUrl, p.name, true);
+      }
       if (goodIntro(desc)) { intro = preferChinese(desc, p.note); src = preferChinese(desc, p.note) === desc ? "meta" : "meta→中文note"; }
       else if (logo) src = "logo-only";
     } catch (e) { console.warn(`  ⚠ 抓取失败 ${p.name}: ${e.message.slice(0, 60)}`); }
@@ -181,7 +270,7 @@ async function grabShot(page, url, name) {
       id: stableId(p.url),
       name: p.name,
       category: p.category,
-      version: "",
+      version,
       description: String(intro).slice(0, 300),
       detail: "",
       icon: catIcon(p.category),

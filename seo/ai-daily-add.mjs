@@ -92,6 +92,31 @@ async function isImage(url) {
     return r.ok && /^image\//.test(ct);
   } catch { return false; }
 }
+// 判断图片是否接近正方形（用于排除 og:image 社交横幅）；读文件头尺寸，解析不出视为不可信返回 false
+async function isSquareImage(url) {
+  try {
+    const r = await fetch(url, { headers: { "user-agent": "Mozilla/5.0 (compatible; lezhesoft-logo-check)" }, signal: AbortSignal.timeout(10000) });
+    if (!r.ok) return false;
+    const buf = Buffer.from(await r.arrayBuffer());
+    let w = 0, h = 0;
+    if (buf.length > 24 && buf[0] === 0x89 && buf.slice(1, 4).toString() === "PNG") { w = buf.readUInt32BE(16); h = buf.readUInt32BE(20); }
+    else if (buf.length > 10 && buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46) { w = buf.readUInt16LE(6); h = buf.readUInt16LE(8); }
+    else if (buf.length > 4 && buf[0] === 0xff && buf[1] === 0xd8) {
+      let o = 2;
+      while (o + 9 < buf.length) {
+        if (buf[o] !== 0xff) { o++; continue; }
+        const m = buf[o + 1];
+        if (m === 0xd8 || m === 0xd9 || (m >= 0xd0 && m <= 0xd7)) { o += 2; continue; }
+        const len = buf.readUInt16BE(o + 2);
+        if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) { h = buf.readUInt16BE(o + 5); w = buf.readUInt16BE(o + 7); break; }
+        o += 2 + len;
+      }
+    } else return false; // svg/webp 等无法可靠判定，跳过 og 兜底
+    if (!w || !h) return false;
+    const ratio = w / h;
+    return ratio >= 0.5 && ratio <= 2.2 && Math.max(w, h) <= 1024;
+  } catch { return false; }
+}
 // 有效介绍：过滤地区限制/错误页（Claude 会对部分地区返回 "isn't available here."）
 function goodIntro(s) {
   const v = String(s || "").trim();
@@ -267,12 +292,14 @@ async function loadPool() {
     try {
       const { html, finalUrl } = await fetchText(p.url);
       const desc = metaTag(html, ["description", "og:description", "twitter:description"]);
-      const candidates = [
-        metaTag(html, ["og:image", "twitter:image", "twitter:image:src"]),
-        linkIcon(html),
-        "/favicon.ico",
-      ].map((u) => u && abs(u, finalUrl)).filter(Boolean);
-      for (const c of candidates) { if (await isImage(c)) { logo = c; break; } }
+      // 图标优先 favicon 类，og:image 放最后且必须接近正方形（og:image 常是 1200x600 社交横幅，不能当图标）
+      const iconCands = [linkIcon(html), "/favicon.ico"].map((u) => u && abs(u, finalUrl)).filter(Boolean);
+      for (const c of iconCands) { if (await isImage(c)) { logo = c; break; } }
+      if (!logo) {
+        const og = metaTag(html, ["og:image", "twitter:image", "twitter:image:src"]);
+        const ogUrl = og && abs(og, finalUrl);
+        if (ogUrl && await isImage(ogUrl) && await isSquareImage(ogUrl)) logo = ogUrl;
+      }
       const validDesc = goodIntro(desc) ? desc : "";
       if (validDesc) intro = validDesc;
       src = logo ? "fetched" : (validDesc ? "meta-only" : "fallback");
