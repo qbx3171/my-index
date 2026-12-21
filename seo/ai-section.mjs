@@ -37,8 +37,11 @@ function readDailyExtras(ROOT) {
     if (!existsSync(p)) return [];
     const j = JSON.parse(readFileSync(p, "utf8"));
     const arr = Array.isArray(j.tools) ? j.tools : [];
+    // 屏蔽名单：质量不达标且无法从库内删除（RLS 静默拒绝 DELETE）的工具，按 id 屏蔽展示
+    //   Playground AI c439cbe6-7e48-47ab-a233-0db3857bfcdb：官网超时/无介绍/无 logo/无截图，2026-12-21
+    const BLOCK = new Set(["c439cbe6-7e48-47ab-a233-0db3857bfcdb"]);
     // 只保留字段齐全的项；collection_slug 用于运行时反查 collection_id
-    return arr.filter((t) => t && t.id && t.name && t.url && (t.collection_slug || t.collection_id));
+    return arr.filter((t) => t && t.id && t.name && t.url && (t.collection_slug || t.collection_id) && !BLOCK.has(t.id));
   } catch (e) {
     console.warn(`⚠ 读取每日追加工具失败：${e.message}`);
     return [];

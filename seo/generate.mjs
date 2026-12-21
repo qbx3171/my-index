@@ -162,9 +162,12 @@ function applyFixups(rows) {
 }
 
 // 数据侧防御（2026-12-07）：拦截外部注入的测试/占位行，避免发布假软件页与假分类。
-// 判定：name 以 __ 开头 或 category 为「测试」。仅跳过渲染，不改数据库（anon 对 software 只读）。
+// 判定：name 以 __ 开头 或 category 为「测试」，或在屏蔽名单内。仅跳过渲染，不改数据库（anon 对 software 只读）。
+// BLOCK_SOFT_IDS：质量不达标且入库后无法删除（authenticated DELETE 被 RLS 静默拒绝）的记录，按 id 屏蔽展示
+//   （MuPDF Viewer 02c9ee449ac9fc356a5b52d1：官网超时/无介绍/无 logo/无截图，2026-12-21）
+const BLOCK_SOFT_IDS = new Set(["02c9ee449ac9fc356a5b52d1"]);
 const isJunkSoft = (s) =>
-  /^__/.test(String(s.name || "").trim()) || String(s.category || "").trim() === "测试";
+  BLOCK_SOFT_IDS.has(String(s.id || "")) || /^__/.test(String(s.name || "").trim()) || String(s.category || "").trim() === "测试";
 const softs = applyFixups(await sb("software?select=*&limit=1000")).filter((s) => !isJunkSoft(s));
 const tutorials = applyFixups(await sb("tutorials?select=*&limit=500"));
 
