@@ -214,6 +214,9 @@ footer{max-width:760px;margin:0 auto;padding:20px;color:#888;font-size:13px}
 footer a{color:#888}
 nav.crumb{font-size:13px;color:#999;margin-bottom:12px}nav.crumb a{color:#999;text-decoration:none}
 h1{font-size:24px;margin:8px 0}
+main h2{font-size:17px;margin:26px 0 10px;color:#1c2333;padding-left:10px;border-left:3px solid #0077ff}
+main ul{padding-left:22px;margin:8px 0}
+main li{margin:5px 0}
 </style>
 </head>
 <body>
@@ -402,10 +405,21 @@ ${platforms ? `<span>平台：${esc(platforms)}</span>` : ""}
 ${date ? `<span>更新：${esc(String(date).slice(0, 10))}</span>` : ""}
 <span>价格：${price > 0 ? `¥${price}` : "免费"}</span>
 </div>
+<h2>软件简介</h2>
 <p>${esc(description)}</p>
 ${downloadUrl ? `<a class="btn" href="${esc(downloadUrl)}" rel="nofollow">立即下载 ${esc(name)}</a>` : ""}
 ${shotBlock(soft)}
-<p>${esc(name)}由乐哲软件收录整理。下载前请阅读软件许可协议；安装中如遇缺少运行库、报错代码等问题，请参考站内相关教程。</p>
+<h2>版本与参数信息</h2>
+<ul>
+<li>当前收录版本：${version ? `v${esc(version)}` : "以安装包装载版本为准"}</li>
+<li>支持平台：${platforms ? esc(platforms) : "以软件官方说明为准"}</li>
+${soft.size ? `<li>文件大小：${esc(soft.size)}</li>` : ""}
+<li>所属分类：${esc(category)}</li>
+${date ? `<li>收录/更新日期：${esc(String(date).slice(0, 10))}</li>` : ""}
+<li>授权方式：${price > 0 ? `¥${price}` : "免费下载"}</li>
+</ul>
+<h2>下载与安装说明</h2>
+<p>${esc(name)}由乐哲软件收录整理。下载前请确认系统环境满足软件运行要求并阅读软件许可协议；安装过程中如遇缺少运行库、权限提示或报错代码等问题，可先核对安装包完整性，并参考站内相关教程或软件官方文档排查。具体功能与版本说明以软件官方发布为准。</p>
 <div class="cta"><strong>本站软件全部免费下载。</strong>注册登录后可解锁更高速通道与更高的每日下载次数，完全免费，无需付费开通。<a href="${SITE}/">免费注册 →</a></div>
 ${relatedBlock(opts.mixedRelated ? "同类与热门软件" : "同分类软件", related)}${relatedBlock("相关教程", opts.tutorials || [])}
 </main>

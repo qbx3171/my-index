@@ -30,3 +30,17 @@ export const NAME_OVERRIDES = {
 export const CATEGORY_OVERRIDES = {
   "847f51b9ebfb78661faf5bde": "实用工具",
 };
+
+// 版本号定点更新（2026-12-22 核实）：仅收录能从官方 Release / 官方更新日志
+// 精确核实到版本号的软件，库表 version 为空且 software 表对后台账号只读，
+// 故在渲染层覆盖。无权威来源的空版本/「最新」等模糊值保持原状，不臆造。
+export const VERSION_OVERRIDES = {
+  // OBS Studio：GitHub obsproject/obs-studio releases/latest = 33.0.3（2026-11-22）
+  "cc0e506f38bff061cd1142a5": "33.0.3",
+  // OCRmyPDF：GitHub ocrmypdf/OCRmyPDF releases/latest = v17.15.1（2026-12-06）
+  "f929b77f7ff54ee766bb0668": "17.15.1",
+  // supervision：GitHub roboflow/supervision releases/latest = 0.34.1（2026-12-18）
+  "b79d544a88cac24849ee1a45": "0.34.1",
+  // Zotero：官网 zotero.org/support/changelog 最新稳定版 10.0.11（2026-12-16）
+  "76450621b99bf1385198c573": "10.0.11",
+};

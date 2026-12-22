@@ -21,7 +21,7 @@ import {
 } from "./render.js";
 import { ensureCovers } from "./cover.mjs";
 import { buildAiSection } from "./ai-section.mjs";
-import { DESC_OVERRIDES, NAME_OVERRIDES, CATEGORY_OVERRIDES } from "./overrides.mjs";
+import { DESC_OVERRIDES, NAME_OVERRIDES, CATEGORY_OVERRIDES, VERSION_OVERRIDES } from "./overrides.mjs";
 // 互链别名集抽到 ./aliases.mjs（2026-11-27），与 tutorial-pick.mjs 共用同一套判定
 import { norm, aliasesOf } from "./aliases.mjs";
 // 友链品牌图标：抓站点真实 logo 落到 assets/friend-logos/（2026-12-12）
@@ -421,6 +421,13 @@ for (const [id, cat] of Object.entries(CATEGORY_OVERRIDES)) {
   if (row) {
     row.category = cat;
     console.log(`已重写 ${id} 的 category（原分类仅 1 条，薄分类页）`);
+  }
+}
+for (const [id, version] of Object.entries(VERSION_OVERRIDES)) {
+  const row = softs.find((s) => s.id === id);
+  if (row) {
+    row.version = version;
+    console.log(`已更新 ${id} 的 version（官方 Release/更新日志核实）`);
   }
 }
 
