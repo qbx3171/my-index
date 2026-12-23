@@ -247,6 +247,9 @@ if (friendLinks.length) {
 // （6058916d / c298b689 的存储层数据已于 2026-11-03 经服务端探测确认干净，
 //   残留 FFD 纯属传输噪声，母本用于中和传输层损坏，不是源数据损坏。）
 const DATA_MASTERS = [
+  // Downie 4 教程（2026-12-23 新增）：长中文正文传输易损坏，母本兜底
+  { table: "tutorials", id: "1426eab2-6792-47c3-af6b-d078197cbdef", field: "content", file: "content-master-1426eab2.txt" },
+  { table: "tutorials", id: "1426eab2-6792-47c3-af6b-d078197cbdef", field: "summary", file: "summary-master-1426eab2.txt" },
   // Topaz Gigapixel AI 教程（2026-12-21 新增）：长中文正文传输易损坏，母本兜底
   { table: "tutorials", id: "6c9db15d-eefd-4db5-82eb-a51164eb5c77", field: "content", file: "content-master-6c9db15d.txt" },
   { table: "tutorials", id: "6c9db15d-eefd-4db5-82eb-a51164eb5c77", field: "summary", file: "summary-master-6c9db15d.txt" },
