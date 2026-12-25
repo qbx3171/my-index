@@ -222,7 +222,7 @@ s.platforms=safeArray(s.platforms);
 if(!s.name||s.name.trim()==='')s.name='未命名软件';
 if(!s.description)s.description='';
 if(!s.icon)s.icon='📦';
-if(!s.version)s.version='1.0';
+if(!s.version)s.version='';
 if(!s.category)s.category='未分类';
 if(!s.size)s.size='—';
 }
@@ -723,7 +723,7 @@ else if(i===2)cardClass+=' card-next2';
 else if(i===3)cardClass+=' card-next3';
 else if(i===4)cardClass+=' card-next4';
 else cardClass+=' card-hidden';
-stackHTML+='<div class="'+cardClass+'" data-index="'+i+'" data-id="'+escapeAttr(s.id)+'"><span class="new-badge">✦ NEW</span><span class="card-index-badge">'+(i+1)+' / '+todayItems.length+'</span><div class="card-top-row"><div class="card-icon">'+iconHtml+'</div><div class="card-title"><div class="name">'+escapeHTML(displayName)+'</div><div class="meta"><span class="cat-tag">'+escapeHTML(cat)+'</span><span class="version">v'+escapeHTML(s.version||'1.0')+'</span><span class="size">'+escapeHTML(sizeText)+'</span></div></div></div><div class="card-desc">'+escapeHTML(descText)+'</div><div class="card-footer-row"><div class="badge-platforms">'+platHtml+'</div><div class="stats-info"><span><i class="far fa-eye"></i> '+(parseInt(views,10)||0)+'</span><span><i class="fas fa-download"></i> '+(parseInt(downloads,10)||0)+'</span></div><span class="time-ago"><i class="far fa-clock"></i> '+time+'</span></div></div>';
+stackHTML+='<div class="'+cardClass+'" data-index="'+i+'" data-id="'+escapeAttr(s.id)+'"><span class="new-badge">✦ NEW</span><span class="card-index-badge">'+(i+1)+' / '+todayItems.length+'</span><div class="card-top-row"><div class="card-icon">'+iconHtml+'</div><div class="card-title"><div class="name">'+escapeHTML(displayName)+'</div><div class="meta"><span class="cat-tag">'+escapeHTML(cat)+'</span>'+(s.version?'<span class="version">v'+escapeHTML(s.version)+'</span>':'')+'<span class="size">'+escapeHTML(sizeText)+'</span></div></div></div><div class="card-desc">'+escapeHTML(descText)+'</div><div class="card-footer-row"><div class="badge-platforms">'+platHtml+'</div><div class="stats-info"><span><i class="far fa-eye"></i> '+(parseInt(views,10)||0)+'</span><span><i class="fas fa-download"></i> '+(parseInt(downloads,10)||0)+'</span></div><span class="time-ago"><i class="far fa-clock"></i> '+time+'</span></div></div>';
 }
 stackHTML+='</div></div><div class="stack-controls" id="stackControls"><button class="ctrl-btn" id="stackPrev" aria-label="上一张"><span class="icon">‹</span></button><div class="stack-dots" id="stackDots"></div><span class="stack-counter" id="stackCounter">1 / '+todayItems.length+'</span><button class="ctrl-btn" id="stackNext" aria-label="下一张"><span class="icon">›</span></button></div>';
 container.innerHTML=stackHTML;
@@ -905,7 +905,7 @@ html+='<div class="software-card'+listMode+'" data-id="'+escapeAttr(s.id)+'" tab
 '<h3 class="card-name" title="'+escapeAttr(rawName)+'">'+displayName+'</h3>'+
 '<div class="card-sub">'+
 (showCategory?'<span class="cat">'+escapeHTML(s.category||'未分类')+'</span>':'')+
-'<span class="ver">v'+escapeHTML(s.version||'1.0')+'</span>'+
+(s.version?'<span class="ver">v'+escapeHTML(s.version)+'</span>':'')+
 (s.size?'<span class="size">'+escapeHTML(s.size)+'</span>':'')+
 '</div>'+
 '</div>'+
@@ -952,7 +952,7 @@ var s=recentSoftware[i];
 var name=escapeHTML(s.name||'未命名');
 var iconHtml=renderIcon(s);
 var platText=(s.platforms||[]).map(function(p){return p==='mac'?'Mac':p==='windows'?'Win':p==='android'?'Android':p;}).join(' · ')||'—';
-h+='<a class="profile-mini-card" data-id="'+escapeAttr(s.id)+'"><div class="mini-icon">'+iconHtml+'</div><div class="mini-info"><div class="mini-name">'+name+'</div><div class="mini-meta">v'+escapeHTML(s.version||'1.0')+' · '+escapeHTML(platText)+'</div></div></a>';
+h+='<a class="profile-mini-card" data-id="'+escapeAttr(s.id)+'"><div class="mini-icon">'+iconHtml+'</div><div class="mini-info"><div class="mini-name">'+name+'</div><div class="mini-meta">'+(s.version?'v'+escapeHTML(s.version)+' · ':'')+escapeHTML(platText)+'</div></div></a>';
 }
 container.innerHTML=h;
 container.querySelectorAll('.profile-mini-card').forEach(function(el){
@@ -998,7 +998,7 @@ soft.platforms.forEach(function(p){tagsHtml+='<span class="detail-tag">'+(p==='m
 tagsEl.innerHTML=tagsHtml;
 var infoGrid=document.getElementById('detailInfoGrid');
 var infoHtml='';
-infoHtml+='<div class="detail-info-item"><div class="detail-info-label">版本</div><div class="detail-info-value">v'+escapeHTML(soft.version||'1.0')+'</div></div>';
+infoHtml+='<div class="detail-info-item"><div class="detail-info-label">版本</div><div class="detail-info-value">'+(soft.version?'v'+escapeHTML(soft.version):'以官网为准')+'</div></div>';
 infoHtml+='<div class="detail-info-item"><div class="detail-info-label">大小</div><div class="detail-info-value">'+escapeHTML(soft.size||'未知')+'</div></div>';
 infoHtml+='<div class="detail-info-item"><div class="detail-info-label">分类</div><div class="detail-info-value">'+escapeHTML(soft.category||'软件')+'</div></div>';
 infoHtml+='<div class="detail-info-item"><div class="detail-info-label">更新日期</div><div class="detail-info-value">'+escapeHTML(soft.date||'近日')+'</div></div>';
@@ -1111,7 +1111,7 @@ var _canon='https://www.lezhesoft.cn/soft/'+encodeURIComponent(soft.id)+'.html';
 var title=sanitizeUnicode(soft.name)+' 下载 - '+sanitizeUnicode(soft.category)+' | 乐哲软件';
 document.title=title;
 var descMeta=document.querySelector('meta[name="description"]');
-if(descMeta)descMeta.setAttribute('content',sanitizeUnicode(soft.description||soft.detail||'下载'+soft.name+'，最新版本'+soft.version+'，支持'+(soft.platforms?soft.platforms.join('/'):'' )));
+if(descMeta)descMeta.setAttribute('content',sanitizeUnicode(soft.description||soft.detail||'下载'+soft.name+(soft.version?'，版本'+soft.version:'')+'，支持'+(soft.platforms?soft.platforms.join('/'):'' )));
 var ogTitle=document.querySelector('meta[property="og:title"]');
 if(ogTitle)ogTitle.setAttribute('content',title);
 var ogDesc=document.querySelector('meta[property="og:description"]');
@@ -1137,7 +1137,7 @@ var schema={
 'url':'https://www.lezhesoft.cn/soft/'+encodeURIComponent(soft.id)+'.html',
 'applicationCategory':soft.category,
 'operatingSystem':(soft.platforms||[]).join(','),
-'softwareVersion':soft.version||'1.0',
+'softwareVersion':soft.version||undefined,
 'fileSize':soft.size||'',
 'downloadUrl':soft.download_url||'',
 'image':(soft.screenshots&&soft.screenshots.length)?soft.screenshots[0]:(soft.icon_url||''),
@@ -2358,7 +2358,7 @@ var rows=[
 ['名称',function(s){return '<div class="col-head">'+escapeHTML(s.name)+'</div>';}],
 ['图标',function(s){return '<div class="col-icon">'+renderIcon(s)+'</div>';}],
 ['分类',function(s){return escapeHTML(s.category||'—');}],
-['版本',function(s){return 'v'+escapeHTML(s.version||'1.0');}],
+['版本',function(s){return s.version?'v'+escapeHTML(s.version):'—';}],
 ['大小',function(s){return escapeHTML(s.size||'—');}],
 ['平台',function(s){return (s.platforms||[]).join(' / ')||'—';}],
 ['查看',function(s){return (s.views||0)+' 次';}],

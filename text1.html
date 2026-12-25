@@ -3597,7 +3597,7 @@
                         if (!s.name || s.name.trim() === '') s.name = '未命名软件';
                         if (!s.description) s.description = '';
                         if (!s.icon) s.icon = '📦';
-                        if (!s.version) s.version = '1.0';
+                        if (!s.version) s.version = '';
                         if (!s.category) s.category = '未分类';
                         if (!s.size) s.size = '—';
                     });
@@ -3896,7 +3896,7 @@
                         '<div class="name">' + escapeHTML(displayName) + '</div>' +
                         '<div class="meta">' +
                         '<span class="cat-tag">' + escapeHTML(cat) + '</span>' +
-                        '<span class="version">v' + escapeHTML(s.version || '1.0') + '</span>' +
+                        (s.version ? '<span class="version">v' + escapeHTML(s.version) + '</span>' : '') +
                         '<span class="size">' + escapeHTML(sizeText) + '</span>' +
                         '</div>' +
                         '</div>' +

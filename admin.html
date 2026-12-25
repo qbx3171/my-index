@@ -2579,7 +2579,7 @@ var h='<h2 class="page-title">◈ 控制台</h2><p class="page-sub">乐哲软件
 h+='<div class="card chart-card"><div class="chart-header"><h4>📊 分类分布</h4><span style="font-size:.7rem;color:var(--dim);">共 '+sorted.length+' 个分类</span></div><div class="cat-distribution">'+cr+'</div></div>';
 h+='<div style="display:flex;justify-content:space-between;align-items:center;margin:16px 0 10px;flex-wrap:wrap;gap:8px;"><h3 style="font-weight:600;color:var(--tx2);font-size:.95rem;">📋 最近添加</h3><button class="btn btn-xs btn-outline" id="refreshDash">⟳ 刷新</button></div>';
 h+='<div class="table-wrap"><table><thead><tr><th>名称</th><th>分类</th><th>版本</th><th>日期</th></tr></thead><tbody>';
-if(recent.length){for(var j=0;j<recent.length;j++){var s=recent[j];h+='<tr data-id="'+escapeAttr(s.id)+'"><td data-label="名称">'+escapeHTML(s.icon||'📦')+' '+escapeHTML(s.name||'')+(s.recommend?' <span class="badge badge-green">推荐</span>':'')+'</td><td data-label="分类">'+escapeHTML(s.category||'')+'</td><td data-label="版本">v'+escapeHTML(s.version||'')+'</td><td data-label="日期">'+escapeHTML(s.created_at?formatDate(s.created_at):(s.date||''))+'</td></tr>';}}
+if(recent.length){for(var j=0;j<recent.length;j++){var s=recent[j];h+='<tr data-id="'+escapeAttr(s.id)+'"><td data-label="名称">'+escapeHTML(s.icon||'📦')+' '+escapeHTML(s.name||'')+(s.recommend?' <span class="badge badge-green">推荐</span>':'')+'</td><td data-label="分类">'+escapeHTML(s.category||'')+'</td><td data-label="版本">'+(s.version?'v'+escapeHTML(s.version):'—')+'</td><td data-label="日期">'+escapeHTML(s.created_at?formatDate(s.created_at):(s.date||''))+'</td></tr>';}}
 else h+='<tr class="empty-row"><td colspan="4">暂无数据</td></tr>';
 h+='</tbody></table></div>';
 c.innerHTML=h;
@@ -2646,7 +2646,7 @@ h2+='<td class="checkbox-cell"><input type="checkbox" class="row-checkbox" data-
 h2+='<td data-label="图标"><span class="icon-thumb">'+renderIconThumb(s)+'</span></td>';
 h2+='<td data-label="名称"><strong>'+escapeHTML(s.name||'')+'</strong></td>';
 h2+='<td data-label="分类" style="color:var(--tx2);font-size:.75rem;">'+escapeHTML(s.category||'未分类')+'</td>';
-h2+='<td data-label="版本">v'+escapeHTML(s.version||'')+'</td>';
+h2+='<td data-label="版本">'+(s.version?'v'+escapeHTML(s.version):'—')+'</td>';
 h2+='<td data-label="平台" style="font-size:.7rem;color:var(--tx2);white-space:nowrap;">'+escapeHTML(platformText(s.platforms))+'</td>';
 h2+='<td data-label="下载">'+(s.downloads||0)+'</td>';
 h2+='<td data-label="操作"><div class="actions"><button class="view-btn" data-id="'+escapeAttr(s.id)+'">详情</button><button class="edit-btn" data-id="'+escapeAttr(s.id)+'">编辑</button><button class="del-btn" data-id="'+escapeAttr(s.id)+'">删除</button></div></td></tr>';
@@ -2694,7 +2694,7 @@ _exportCSV:function(d){
 if(!d||d.length===0){toast('没有数据可导出','error');return;}
 var hs=['名称','分类','版本','平台','下载量','浏览数','推荐','日期'];
 var csvEscape=function(val){if(val===null||val===undefined)return '';var str=String(val);if(str.includes(',')||str.includes('"')||str.includes('\n')){return '"'+str.replace(/"/g,'""')+'"';}return str;};
-var rows=d.map(function(s){return [s.name,s.category,'v'+s.version,platformText(s.platforms,' | '),s.downloads||0,s.views||0,s.recommend?'是':'否',s.created_at?formatDate(s.created_at):s.date||''];});var csv=hs.join(',')+'\n'+rows.map(function(r){return r.map(csvEscape).join(',');}).join('\n');
+var rows=d.map(function(s){return [s.name,s.category,s.version?'v'+s.version:'',platformText(s.platforms,' | '),s.downloads||0,s.views||0,s.recommend?'是':'否',s.created_at?formatDate(s.created_at):s.date||''];});var csv=hs.join(',')+'\n'+rows.map(function(r){return r.map(csvEscape).join(',');}).join('\n');
 var bl=new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8;'});
 var a=document.createElement('a');
 a.href=URL.createObjectURL(bl);
@@ -2739,7 +2739,7 @@ var stLb=stt==='pending'?'<span class="badge badge-orange">待审核</span>':stt
 h+='<tr data-id="'+escapeAttr(s.id)+'">';
 h+='<td data-label="软件名称"><strong>'+escapeHTML(s.name||'')+'</strong></td>';
 h+='<td data-label="分类">'+escapeHTML(s.category||'')+'</td>';
-h+='<td data-label="版本">v'+escapeHTML(s.version||'1.0')+'</td>';
+h+='<td data-label="版本">'+(s.version?'v'+escapeHTML(s.version):'—')+'</td>';
 h+='<td data-label="平台" style="font-size:.7rem;white-space:nowrap;">'+escapeHTML(plat)+'</td>';
 h+='<td data-label="联系方式" style="font-size:.72rem;">'+escapeHTML(s.contact||'-')+'</td>';
 h+='<td data-label="提交时间" style="font-size:.7rem;">'+timeAgo(s.created_at)+'</td>';
@@ -2769,7 +2769,7 @@ if(sf)sf.addEventListener('change',function(){self._subF=this.value;self._page=1
 var rb=c.querySelector('#subRefreshBtn');
 if(rb)rb.addEventListener('click',function(){DB.sub(true).then(function(d){self._subs=d;self.renderSubs(c);self.refreshSubBadge();toast('已刷新');});});
 c.querySelectorAll('.view-btn').forEach(function(b){b.addEventListener('click',function(){var id=this.dataset.id;var s=self._subs.find(function(x){return x.id===id;});if(s)App.showSubmission(s);});});
-c.querySelectorAll('.approve-btn').forEach(function(b){b.addEventListener('click',async function(){var btn=this;var id=btn.dataset.id;var s=self._subs.find(function(x){return x.id===id;});if(!s)return;if(!(await uiConfirm('确认批准「'+s.name+'」上架？',{title:'批准上架',icon:'✅'})))return;btn.disabled=true;btn.textContent='处理中...';var rawPlat=normalizePlatforms(s.platforms);var soft={name:s.name,category:s.category,version:s.version||'1.0',description:s.description||'',detail:s.detail||s.description||'',platforms:rawPlat,screenshots:[],download_url:s.download_url||'',icon_url:s.icon_url||'',icon:s.icon||getIconEmoji(s.category),size:s.size||'—',views:0,downloads:0,recommend:false,date:new Date().toISOString().slice(0,10),created_at:new Date().toISOString()};DB.approve(id,soft).then(function(){toast('✅ 已批准上架');DB.addLog('批准提交','软件: '+s.name);DB.sendNotificationToAll('【新软件上架】'+s.name+' 已经上架，快来看看吧！').catch(function(){});self.renderSubs(c);self.refreshSubBadge();}).catch(function(e){toast('批准失败: '+(e.message||'未知错误'),'error');btn.disabled=false;btn.textContent='✅ 批准';});});});
+c.querySelectorAll('.approve-btn').forEach(function(b){b.addEventListener('click',async function(){var btn=this;var id=btn.dataset.id;var s=self._subs.find(function(x){return x.id===id;});if(!s)return;if(!(await uiConfirm('确认批准「'+s.name+'」上架？',{title:'批准上架',icon:'✅'})))return;btn.disabled=true;btn.textContent='处理中...';var rawPlat=normalizePlatforms(s.platforms);var soft={name:s.name,category:s.category,version:s.version||'',description:s.description||'',detail:s.detail||s.description||'',platforms:rawPlat,screenshots:[],download_url:s.download_url||'',icon_url:s.icon_url||'',icon:s.icon||getIconEmoji(s.category),size:s.size||'—',views:0,downloads:0,recommend:false,date:new Date().toISOString().slice(0,10),created_at:new Date().toISOString()};DB.approve(id,soft).then(function(){toast('✅ 已批准上架');DB.addLog('批准提交','软件: '+s.name);DB.sendNotificationToAll('【新软件上架】'+s.name+' 已经上架，快来看看吧！').catch(function(){});self.renderSubs(c);self.refreshSubBadge();}).catch(function(e){toast('批准失败: '+(e.message||'未知错误'),'error');btn.disabled=false;btn.textContent='✅ 批准';});});});
 c.querySelectorAll('.reject-btn').forEach(function(b){b.addEventListener('click',async function(){var btn=this;var id=btn.dataset.id;if(!(await uiConfirm('确认拒绝该提交？',{title:'拒绝提交',icon:'❌',danger:true,okText:'拒绝'})))return;btn.disabled=true;btn.textContent='处理中...';DB.reject(id).then(function(){toast('已拒绝');self.renderSubs(c);self.refreshSubBadge();}).catch(function(e){toast('拒绝失败: '+(e.message||'未知错误'),'error');btn.disabled=false;btn.textContent='❌ 拒绝';});});});
 c.querySelectorAll('.del-btn').forEach(function(b){b.addEventListener('click',async function(){var btn=this;var id=btn.dataset.id;if(!(await uiConfirm('确定要删除此提交记录吗？',{title:'删除提交',icon:'🗑',danger:true,okText:'删除'})))return;btn.disabled=true;btn.textContent='处理中...';DB.delSub(id).then(function(){toast('已删除');self.renderSubs(c);self.refreshSubBadge();}).catch(function(e){toast('删除失败: '+(e.message||'未知错误'),'error');btn.disabled=false;btn.textContent='删除';});});});
 c.querySelectorAll('.sub-page-btn').forEach(function(b){b.addEventListener('click',function(){var p=this.dataset.page;var t=Math.ceil((self._subs.filter(function(x){return self._subF==='all'||x.status===self._subF;})).length/self._ps)||1;if(p==='prev'){if(self._page>1)self._page--;}else if(p==='next'){if(self._page<t)self._page++;}else self._page=parseInt(p);self.renderSubs(c);});});
@@ -2780,7 +2780,7 @@ document.getElementById('submissionTitle').textContent='📥 '+(s.name||'提交�
 var plat=platformText(s.platforms,', ');
 var h='<div class="detail-row"><div class="label">名称</div><div class="value">'+escapeHTML(s.name||'')+'</div></div>'+
 '<div class="detail-row"><div class="label">分类</div><div class="value">'+escapeHTML(s.category||'')+'</div></div>'+
-'<div class="detail-row"><div class="label">版本</div><div class="value">v'+escapeHTML(s.version||'1.0')+'</div></div>'+
+'<div class="detail-row"><div class="label">版本</div><div class="value">'+(s.version?'v'+escapeHTML(s.version):'—')+'</div></div>'+
 '<div class="detail-row"><div class="label">平台</div><div class="value">'+escapeHTML(plat)+'</div></div>'+
 '<div class="detail-row"><div class="label">大小</div><div class="value">'+escapeHTML(s.size||'-')+'</div></div>'+
 '<div class="detail-row"><div class="label">简介</div><div class="value">'+escapeHTML(s.description||'-')+'</div></div>'+
@@ -3406,7 +3406,7 @@ var body=document.getElementById('detailBody');
 body.innerHTML='<div class="detail-row"><div class="label">图标</div><div class="value"><span class="icon-thumb">'+renderIconThumb(s)+'</span></div></div>'+
 '<div class="detail-row"><div class="label">名称</div><div class="value">'+escapeHTML(s.name||'')+'</div></div>'+
 '<div class="detail-row"><div class="label">分类</div><div class="value">'+escapeHTML(s.category||'')+'</div></div>'+
-'<div class="detail-row"><div class="label">版本</div><div class="value">v'+escapeHTML(s.version||'')+'</div></div>'+
+'<div class="detail-row"><div class="label">版本</div><div class="value">'+(s.version?'v'+escapeHTML(s.version):'—')+'</div></div>'+
 '<div class="detail-row"><div class="label">平台</div><div class="value">'+escapeHTML(getPlatformLabels(s.platforms||[]))+'</div></div>'+
 '<div class="detail-row"><div class="label">大小</div><div class="value">'+escapeHTML(s.size||'-')+'</div></div>'+
 '<div class="detail-row"><div class="label">下载</div><div class="value">'+(s.downloads||0)+' 次</div></div>'+

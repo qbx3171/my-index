@@ -103,9 +103,16 @@ async function detectVersion(p, html) {
       }
     } catch {}
   }
-  // 官网 HTML：优先 meta[name=version] / 常见 "Version 1.2.3" 文本
+  // 官网 HTML：优先 meta[name=version] / JSON-LD softwareVersion / 常见 "Version 1.2.3" 文本
   const mv = metaTag(html, ["version", "software-version", "og:software:version"]);
   if (/^\d[\w.\-]{1,23}$/.test(mv)) return mv;
+  // 2026-12-25 补充：不少官网（Bandizip、rtk 等）把精确版本写在 JSON-LD 的
+  // softwareVersion 字段里，优先级高于页面正则，避免误抓页面/资源版本号。
+  const ldv = /"softwareVersion"\s*:\s*"([^"]+)"/i.exec(String(html || "").slice(0, 300000));
+  if (ldv) {
+    const v = ldv[1].replace(/^v/i, "").trim();
+    if (/^\d[\w.\-]{1,23}$/.test(v)) return v;
+  }
   // 2026-12-21 修正：旧正则会误抓前端资源 hash（如 style.css?v=3.25C12、?v=16.5943C0）当版本号。
   // 版本号必须是「纯数字点分」序列，后接的字母后缀只允许 -beta/-rc/-preview 等连字符形式，
   // 且不得紧跟大小写字母/数字（C0、l6、H 这类就是资源 hash）。同时排除 =v=/?v= 这类查询串前缀。
