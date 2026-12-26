@@ -199,7 +199,7 @@ try {
           // version：版本号跟随官网/release，无条件以 extra 为准。
           // platforms：软件实际支持平台（如 Mac-only 工具不应带 windows），无条件以 extra 母本为准。
           // 其余字段仅在库内乱码或截图缺失时用 extra 治愈。
-          const authoritative = ["description", "icon_url", "version", "platforms"].includes(k);
+          const authoritative = ["description", "icon_url", "version", "platforms", "screenshots"].includes(k);
           // platforms 是数组：非空且无乱码即视为权威值（与字符串字段分开判定）
           const evPresent = typeof ev === "string" ? ev.length > 0 : Array.isArray(ev) ? ev.length > 0 : false;
           const always = authoritative && !evDirty && evPresent;
