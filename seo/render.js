@@ -250,7 +250,7 @@ export const foot = (seed) => {
     n = footSeq++;
   }
   const anchor = BRAND_ANCHORS[n % BRAND_ANCHORS.length];
-  return `<footer><a href="${SITE}/">${esc(anchor)}</a> · © 2026 乐哲软件 lezhesoft.cn · <a href="${SITE}/ai/index.html">AI 工具</a> · <a href="${SITE}/sitemap.html">网站地图</a> · <a href="${SITE}/copyright.html">版权声明</a></footer>
+  return `<footer><a href="${SITE}/">${esc(anchor)}</a> · © 2026 乐哲软件 lezhesoft.cn · <a href="${SITE}/about.html">关于我们</a> · <a href="${SITE}/privacy.html">隐私政策</a> · <a href="${SITE}/ai/index.html">AI 工具</a> · <a href="${SITE}/sitemap.html">网站地图</a> · <a href="${SITE}/copyright.html">版权声明</a></footer>
 </body></html>`;
 };
 
@@ -338,7 +338,7 @@ export function renderSoftPage(soft, related = [], opts = {}) {
     if (verPart) verPart = ""; // 先牺牲版本号，保软件名
     if (!fits(baseName)) baseName = clipName(baseName, 60 - visLen(catSuffix) - 2);
   }
-  const title = `${baseName}下载${verPart}${catSuffix}`;
+  const title = `${baseName}${verPart}${catSuffix}`;
 
   // 描述：过短则用 detail 正文补足；同名/碰撞记录强制追加尾注并预留尾部空间，
   // 保证截断到 158 字后各页描述仍然唯一
@@ -355,7 +355,7 @@ export function renderSoftPage(soft, related = [], opts = {}) {
     if (detailText.length >= 30) descFull += `软件详情：${detailText}`;
   }
   if (descFull.length < MIN_DESC) {
-    descFull += `${name}${version ? ` v${version}` : ""}已由乐哲软件完整收录，提供高速免费下载通道，页面附版本号、更新日期、文件大小与平台兼容性等参数信息，安装或使用中遇到问题可查阅站内图文教程，下载前请确认系统环境满足软件运行要求。`;
+    descFull += `${name}${version ? ` v${version}` : ""}的软件信息、版本号、支持平台与官方网站链接已由乐哲软件整理，页面提供中文功能介绍与安装使用说明。下载前请前往软件官网确认许可条款与系统要求。`;
   }
   if (tail) {
     const room = 158 - tail.length;
@@ -438,7 +438,7 @@ export function renderCategoryPage(category, rows = []) {
   // 「安卓软件」「实用工具」这类分类名本身已含"软件/工具"，再拼一次会出现「7款安卓软件软件」
   // 只认"软件/工具"结尾；「Adobe系列」「插件管理」这类仍需补"软件"，否则"17款Adobe系列"缺名词
   const noun = /(软件|工具)$/.test(category) ? "" : "软件";
-  const desc = `乐哲软件${category}分类页，共收录${rows.length}款${category}${noun}，涵盖${topNames.join("、")}等常用工具，每款软件均标注最新版本号、更新日期与平台兼容性，全部提供高速免费下载与详细安装教程，列表持续更新，帮助你快速找到合适的${category}${noun}。本站资源持续整理，页面附软件功能介绍与下载入口，可通过顶部搜索快速定位所需工具。`;
+  const desc = `乐哲软件${category}分类页，共收录${rows.length}款${category}${noun}，涵盖${topNames.join("、")}等工具，每款均标注版本号、更新日期、支持平台与官方网站，并提供中文功能介绍和安装使用说明。列表持续更新，帮助你快速找到合适的${category}${noun}。`;
   // 分类导语：用真实数据拼，避免与其他分类页雷同（同时解决小分类正文过薄）
   const newest = rows[0] || {};
   const newestName = pick(newest, ["name"]);

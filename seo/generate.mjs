@@ -169,7 +169,9 @@ const BLOCK_SOFT_IDS = new Set(["02c9ee449ac9fc356a5b52d1"]);
 const isJunkSoft = (s) =>
   BLOCK_SOFT_IDS.has(String(s.id || "")) || /^__/.test(String(s.name || "").trim()) || String(s.category || "").trim() === "测试";
 const softs = applyFixups(await sb("software?select=*&limit=1000")).filter((s) => !isJunkSoft(s));
-const tutorials = applyFixups(await sb("tutorials?select=*&limit=500"));
+const allTutorials = applyFixups(await sb("tutorials?select=*&limit=500"));
+const tutorials = allTutorials.filter((t) => !/(Adobe|Photoshop|Illustrator|Premiere Pro|After Effects|Lightroom|InDesign|Acrobat)/i.test(String(t.title || "")));
+if (tutorials.length !== allTutorials.length) console.log(`合规过滤：移除 ${allTutorials.length - tutorials.length} 篇商业软件相关教程`);
 
 // —— 软件每日追加层（2026-12-19）★★★ ——
 // 与 AI 工具 extra 层对称：soft-daily-extra.json 存干净母本，双重作用：
@@ -218,6 +220,22 @@ try {
     if (healed) console.log(`软件每日追加层：用 extra 母本治愈入库乱码 ${healed} 处`);
   }
 } catch (e) { console.warn("软件每日追加层读取失败（不影响主流程）：" + e.message); }
+
+// 合规与信誉过滤（2026-12-28）：历史库含 Adobe 商业软件、激活/补丁/特别版等记录。
+// anon 无法删除数据库行，因此在静态生成层统一剔除，避免侧栏、详情页、分类页与 sitemap 继续输出高风险内容。
+const RESTRICTED_SOFT_NAME = /(激活版|特别版|解锁版|直装激活|通用补丁|一键激活|汉化激活|去广告专业版|全套插件一键安装包|一键安装包\s*Pro|系统激活密钥|正版密钥)/i;
+const RESTRICTED_SOFT_COPY = /(已去除收费联网限制|激活码随便填|已解锁专业版|Adobe\s* Activation\s*Tool|GenP\s*Adobe)/i;
+const isRestrictedSoft = (s) => {
+  const name = String(s.name || "");
+  const copy = [s.description, s.detail].map((v) => String(v || "")).join(" ");
+  return String(s.category || "").trim() === "Adobe系列" || RESTRICTED_SOFT_NAME.test(name) || RESTRICTED_SOFT_COPY.test(copy);
+};
+let restrictedCount = 0;
+for (let i = softs.length - 1; i >= 0; i -= 1) {
+  if (isRestrictedSoft(softs[i])) { softs.splice(i, 1); restrictedCount += 1; }
+}
+if (restrictedCount) console.log(`合规过滤：移除 ${restrictedCount} 款 Adobe/激活/补丁/特别版历史记录（仅静态展示层）`);
+
 // 友情链接：表未建/读不到时降级为空数组，静态 HTML 保留原有友链兜底（不阻断生成）。
 let friendLinks = [];
 try {
@@ -849,6 +867,11 @@ try {
   if (idx.includes('id="hotSoftIndex"')) {
     idx = idx.replace("</style>", HOT_CSS + "</style>");
   }
+  // 首页推荐/最新静态卡片曾写死历史商业软件，即使前端已过滤，源码仍会暴露高风险条目。
+  // 清空容器，由前端从已过滤的快照渲染；这样无 JS 时也不会留下旧卡片。
+  idx = idx.replace(/(<div class="software-grid" id="recommendGrid">)[\s\S]*?(<\/div>\s*<div style="margin-top:24px;">)/, "$1$2");
+  idx = idx.replace(/(<div class="software-grid" id="latestGrid">)[\s\S]*?(<\/div>\s*<div style="margin-top:24px;text-align:center;">)/, "$1$2");
+
   // 首页静态卡片图标回填：这些卡片是给首屏和爬虫看的静态 HTML，
   // 但 <img src> 一直被写成「软」字占位 SVG（%E8%BD%AF），
   // JS 把数据拉回来之前 12 张卡全是蓝底「软」方块，用户会觉得「网站没有图标」。
@@ -899,6 +922,8 @@ const sitemapExtras = [
   ...aiSection.urls,
   { loc: "https://www.lezhesoft.cn/community.html", lastmod: communityLastmod },
   { loc: "https://www.lezhesoft.cn/community-new.html", lastmod: await fileLastmod("community-new.html") },
+  { loc: "https://www.lezhesoft.cn/about.html", lastmod: await fileLastmod("about.html") },
+  { loc: "https://www.lezhesoft.cn/privacy.html", lastmod: await fileLastmod("privacy.html") },
   { loc: "https://www.lezhesoft.cn/sitemap.html", lastmod: await fileLastmod("sitemap.html") },
 ];
 await writeFile(join(ROOT, "sitemap.xml"), renderSitemapXml(softs, tutorials, sitemapExtras), "utf8");

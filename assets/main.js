@@ -170,6 +170,14 @@ function checkSupabase(silent){
 if(IS_LOCAL_PREVIEW){if(!silent)toast('本地预览模式未连接云端服务；部署到正式域名后启用完整功能','warning');return false;}
 initSupabase();if(!supabaseClient){if(!silent)toast('服务未加载，请刷新页面重试','error');return false;}return true;
 }
+function isAllowedSoft(s){
+var name=String((s&&s.name)||''),cat=String((s&&s.category)||'').trim();
+var copy=String((s&&s.description)||'')+' '+String((s&&s.detail)||'');
+if(cat==='Adobe系列')return false;
+if(/(激活版|特别版|解锁版|直装激活|通用补丁|一键激活|汉化激活|去广告专业版|全套插件一键安装包|一键安装包\s*Pro|系统激活密钥|正版密钥)/i.test(name))return false;
+if(/(已去除收费联网限制|激活码随便填|已解锁专业版|Adobe\s*Activation\s*Tool|GenP\s*Adobe)/i.test(copy))return false;
+return true;
+}
 function isToday(d){if(!d)return false;var t=new Date(d),n=new Date();return t.getFullYear()===n.getFullYear()&&t.getMonth()===n.getMonth()&&t.getDate()===n.getDate();}
 function timeAgo(d){if(!d)return '刚刚';var n=new Date(),diff=Math.max(0,n-new Date(d)),m=Math.floor(diff/60000);if(m<1)return '刚刚';if(m<60)return m+'分钟前';var h=Math.floor(m/60);if(h<24)return h+'小时前';var days=Math.floor(h/24);if(days<7)return days+'天前';return new Date(d).toLocaleDateString('zh-CN');}
 function saveCacheToStorage(){
@@ -179,7 +187,7 @@ var light=cache.software.map(function(s){return{id:s.id,name:s.name,category:s.c
 localStorage.setItem(CACHE_KEY,JSON.stringify({software:light,categories:cache.categories,timestamp:Date.now()}));
 }catch(e2){}
 }
-function getCachedData(freshOnly){if(cache.loaded&&cache.software.length>0)return{software:cache.software,categories:cache.categories};var s=localStorage.getItem(CACHE_KEY);if(s){try{var d=JSON.parse(s);if(d&&Array.isArray(d.software)&&Array.isArray(d.categories)){if(freshOnly&&Date.now()-(d.timestamp||0)>=600000)return null;cache.software=d.software;cache.categories=d.categories;cache.loaded=true;cache.lastFetch=d.timestamp||0;return{software:cache.software,categories:cache.categories};}}catch(e){}}return null;}
+function getCachedData(freshOnly){if(cache.loaded&&cache.software.length>0)return{software:cache.software,categories:cache.categories};var s=localStorage.getItem(CACHE_KEY);if(s){try{var d=JSON.parse(s);if(d&&Array.isArray(d.software)&&Array.isArray(d.categories)){if(freshOnly&&Date.now()-(d.timestamp||0)>=600000)return null;cache.software=d.software.filter(isAllowedSoft);cache.categories=d.categories;cache.loaded=true;cache.lastFetch=d.timestamp||0;return{software:cache.software,categories:cache.categories};}}catch(e){}}return null;}
 /* ── 首屏数据：静态快照优先（2026-11-06） ────────────────────────────────────────
    改造前的加载链是四段串行：HTML(CDN 0.3s) → 解析 → init supabase-js → 经 CloudBase
    代理查 159 条（实测 TTFB 1.4s，偶发 Bad Gateway）。冷启动骨架屏 2.5s 主要耗在最后一段，
@@ -230,7 +238,7 @@ if(!s.size)s.size='—';
 function commitSnapshot(d){
 /* 数据侧防御（2026-12-07）：过滤外部注入的测试/占位行（name 以 __ 开头或 category=测试），快照与 REST 两条路径共用 */
 var _sw=Array.isArray(d.software)?d.software:[];
-cache.software=_sw.filter(function(s){var n=String((s&&s.name)||'').trim(),c=String((s&&s.category)||'').trim();return !/^__/.test(n)&&c!=='测试';});
+cache.software=_sw.filter(function(s){var n=String((s&&s.name)||'').trim(),c=String((s&&s.category)||'').trim();return !/^__/.test(n)&&c!=='测试'&&isAllowedSoft(s);});
 cache.software.forEach(normalizeSoft);
 cache.categories=(Array.isArray(d.categories)&&d.categories.length)?d.categories.slice():['设计工具','开发工具','办公软件','媒体工具','实用工具'];
 cache.loaded=true;
@@ -1918,7 +1926,7 @@ contentHtml='<div class="liquid-content-box">'+
 contentHtml='<div style="background:rgba(243,156,18,.10);border:1px solid rgba(243,156,18,.28);border-radius:12px;padding:12px;margin:14px 0;text-align:left;font-size:.78rem;color:var(--text-secondary);line-height:1.7;">'+
 '<div style="font-weight:600;color:var(--warning);margin-bottom:4px;"><i class="fas fa-clock"></i> 等待客服发放</div>'+
 '<div>联系方式：<b style="color:var(--text-primary);">'+escapeHTML(data.contact||'-')+'</b></div>'+
-'<div>客服微信：<b style="color:var(--text-primary);">Adob_123</b>（点击下方按钮复制）</div>'+
+'<div>如需人工处理，请通过页面公布的联系邮箱与我们联系。</div>'+
 '</div>';
 }
 overlay.innerHTML='<div class="liquid-modal solid" data-type="success" style="max-width:440px;"><div class="liquid-orb liquid-orb-1"></div><div class="liquid-orb liquid-orb-2"></div><div class="liquid-content"><div class="liquid-icon" style="margin:0 auto 16px;"><i class="fas '+(isAuto?'fa-gift':'fa-check')+'"></i></div><h3 class="liquid-title" style="text-align:center;">'+title+'</h3><p class="liquid-desc" style="text-align:center;margin-bottom:6px;">'+desc+'</p><p style="font-size:.75rem;color:var(--text-dim);text-align:center;margin:0;">商品：<b style="color:var(--text-secondary);">'+escapeHTML(data.itemName)+'</b> · 消耗 <b style="color:var(--accent-cyan);">'+data.cost+'</b> 积分</p>'+contentHtml+'<div class="liquid-actions" style="margin-top:14px;"><button class="liquid-btn liquid-btn-cancel" id="_redeemGoMine" type="button">查看我的兑换</button><button class="liquid-btn liquid-btn-confirm" id="_redeemOk" type="button"><i class="fas fa-check"></i> 知道了</button></div></div></div>';
@@ -2673,10 +2681,6 @@ self.updateSidebarHighlight(null);
 var ft=document.getElementById('filterTags');
 if(ft){ft.querySelectorAll('button').forEach(function(b){b.classList.remove('active');if(b.dataset.cat==='all')b.classList.add('active');});}
 });
-var wechatContact=document.getElementById('wechatContact');
-if(wechatContact){wechatContact.addEventListener('click',function(){copyTextToClipboard('Adob_123').then(function(ok){if(ok)toast('已复制微信号: Adob_123','success');else toast('请手动复制微信号: Adob_123','warning');});});}
-var wechatContact2=document.getElementById('wechatContact2');
-if(wechatContact2){wechatContact2.addEventListener('click',function(){copyTextToClipboard('Adob_123').then(function(ok){if(ok)toast('已复制微信号: Adob_123','success');else toast('请手动复制微信号: Adob_123','warning');});});}
 document.getElementById('newQuestionBtn').addEventListener('click',function(){if(!requireAuth())return;document.getElementById('qTitle').value='';var qe0=document.getElementById('qBody');if(qe0)qe0.innerHTML='';_qAttachments=[];renderAttachmentList('q');document.getElementById('questionModal').classList.add('open');});
 document.getElementById('questionModalClose').addEventListener('click',function(){document.getElementById('questionModal').classList.remove('open');});
 document.getElementById('qCancel').addEventListener('click',function(){document.getElementById('questionModal').classList.remove('open');});
@@ -3839,8 +3843,8 @@ renderStrengthBar('resetPasswordNew','resetStrengthBar','resetStrengthLabel');
 document.getElementById('switchToRegister').addEventListener('click',function(){hideLoginError();document.getElementById('loginEmail').value='';document.getElementById('loginPassword').value='';});
 document.getElementById('switchToLogin').addEventListener('click',function(){hideRegisterError();document.getElementById('registerEmail').value='';document.getElementById('registerPassword').value='';document.getElementById('registerPasswordConfirm').value='';var rb=document.getElementById('regStrengthBar');if(rb)rb.style.display='none';var rl=document.getElementById('regStrengthLabel');if(rl)rl.textContent='';});
 var agreementTexts={
-user:'用户协议\n\n欢迎使用乐哲软件平台。在使用本平台服务前，请您仔细阅读以下条款：\n\n1. 用户注册与账号安全\n   - 用户需提供真实、有效的邮箱信息进行注册。\n   - 用户应妥善保管自己的账号和密码。\n\n2. 使用规范\n   - 用户应遵守国家法律法规，不得利用本平台传播违法信息。\n\n3. 版权声明\n   - 本平台提供的所有软件资源版权归原作者所有，仅供个人学习、研究使用，请勿用于商业用途。\n\n4. 免责声明\n   - 平台内容来自用户分享，不对软件的安全性、稳定性做任何担保。\n\n5. 隐私保护\n   - 我们承诺保护您的个人隐私，详细内容请查看《隐私政策》。\n\n6. 协议修改\n   - 乐哲软件有权随时修改本协议，修改后的协议将在平台公示。\n\n如果您有任何疑问，请联系我们：LeZheSoft@outlook.com',
-privacy:'隐私政策\n\n乐哲软件非常重视您的隐私。本隐私政策说明我们如何收集、使用和保护您的个人信息。\n\n1. 信息收集\n   - 注册时：邮箱地址、用户名（如有）。\n   - 使用过程中：IP地址、浏览器类型、访问时间等常规日志信息。\n\n2. 信息使用\n   - 用于提供服务、发送通知、优化用户体验。\n   - 未经您的明确同意，我们不会将您的信息提供给第三方。\n\n3. 信息存储\n   - 您的信息存储在我们的安全服务器上，我们采取行业标准的安全措施保护您的数据。\n\n4. 您的权利\n   - 您可以随时登录个人中心查看、修改或删除您的个人信息。\n\n5. Cookie\n   - 我们使用 Cookie 保存您的登录状态。\n\n6. 联系我们\n   - 如有隐私相关问题，请发邮件至：LeZheSoft@outlook.com\n\n本隐私政策最后更新于 2026 年 1 月 1 日。'
+user:'用户协议\n\n欢迎使用乐哲软件平台。在使用本平台服务前，请您仔细阅读以下条款：\n\n1. 用户注册与账号安全\n   - 用户需提供真实、有效的邮箱信息进行注册。\n   - 用户应妥善保管自己的账号和密码。\n\n2. 使用规范\n   - 用户应遵守国家法律法规，不得利用本平台传播违法信息。\n\n3. 版权声明\n   - 本平台仅整理开源或官网明确免费的软件信息。软件版权归各开发者所有，下载与使用请遵守软件官网的许可协议。\n\n4. 免责声明\n   - 本平台不托管破解、激活补丁或绕过正版验证的内容。外部官网的内容与下载文件由对应开发者负责。\n\n5. 隐私保护\n   - 我们承诺保护您的个人隐私，详细内容请查看《隐私政策》：https://www.lezhesoft.cn/privacy.html。\n\n6. 协议修改\n   - 乐哲软件有权随时修改本协议，修改后的协议将在平台公示。\n\n如果您有任何疑问，请联系我们：LeZheSoft@outlook.com',
+privacy:'隐私政策\n\n乐哲软件非常重视您的隐私。本隐私政策说明我们如何收集、使用和保护您的个人信息。\n\n1. 信息收集\n   - 注册时：邮箱地址、用户名（如有）。\n   - 使用过程中：IP地址、浏览器类型、访问时间等常规日志信息。\n\n2. 信息使用\n   - 用于提供服务、发送通知、优化用户体验。\n   - 未经您的明确同意，我们不会将您的信息提供给第三方。\n\n3. 信息存储\n   - 您的信息存储在我们的安全服务器上，我们采取行业标准的安全措施保护您的数据。\n\n4. 您的权利\n   - 您可以随时登录个人中心查看、修改或删除您的个人信息。\n\n5. Cookie\n   - 我们使用 Cookie 保存您的登录状态。\n\n6. 联系我们\n   - 如有隐私相关问题，请发邮件至：LeZheSoft@outlook.com\n\n完整隐私政策：https://www.lezhesoft.cn/privacy.html\n本隐私政策最后更新于 2026 年 12 月 28 日。'
 };
 var _showUserAgreement=document.getElementById('showUserAgreement');
 if(_showUserAgreement)_showUserAgreement.addEventListener('click',function(e){e.preventDefault();document.getElementById('agreementModalTitle').textContent='📄 用户协议';document.getElementById('agreementModalBody').textContent=agreementTexts.user;document.getElementById('agreementModal').classList.add('open');});
