@@ -241,7 +241,12 @@ try {
     for (const clean of rows) {
       const row = softs.find((s) => String(s.id || "") === String(clean.id || ""));
       if (row) {
-        for (const [k, v] of Object.entries(clean)) if (!k.startsWith("_")) row[k] = v;
+        for (const [k, v] of Object.entries(clean)) {
+          if (k.startsWith("_")) continue;
+          // 图标/截图是后台上传的素材：母本为空时保留库里已上传的，绝不覆盖为空
+          if ((k === "icon_url" || k === "screenshots") && (!v || (Array.isArray(v) && !v.length))) continue;
+          row[k] = v;
+        }
         healed += 1;
       } else {
         const extra = {};
