@@ -1627,7 +1627,28 @@ var light=cache.software.map(function(s){return{id:s.id,name:s.name,category:s.c
 localStorage.setItem(CACHE_KEY,JSON.stringify({software:light,categories:cache.categories,timestamp:Date.now()}));
 }catch(e2){}
 }
-function getCachedData(){if(cache.loaded&&cache.software.length>0)return{software:cache.software,categories:cache.categories};var s=localStorage.getItem(CACHE_KEY);if(s){try{var d=JSON.parse(s);if(d&&Array.isArray(d.software)&&Array.isArray(d.categories)){cache.software=d.software;cache.categories=d.categories;cache.loaded=true;cache.lastFetch=d.timestamp||0;return{software:cache.software,categories:cache.categories};}}catch(e){}}return null;}
+/* Adobe 官方图标站内自托管：展示页直连 Supabase 时同样用母本的站内官方图标，避免外链图床失效回退 📦 */
+var ADOBE_ICON_MAP={
+"mrjz0djoej33":"https://www.lezhesoft.cn/assets/soft-logos/adobe-media-encoder.png",
+"mrjz4k71vaa0":"https://www.lezhesoft.cn/assets/soft-logos/adobe-acrobat-pro-dc.png",
+"mrjyz2e5sjp2":"https://www.lezhesoft.cn/assets/soft-logos/adobe-audition.png",
+"mrjyx1s5dgkq":"https://www.lezhesoft.cn/assets/soft-logos/adobe-indesign.png",
+"mrjykkdxpfux":"https://www.lezhesoft.cn/assets/soft-logos/adobe-illustrator.png",
+"mrjyqo915p9b":"https://www.lezhesoft.cn/assets/soft-logos/adobe-after-effects.png",
+"mrjyupf9xumx":"https://www.lezhesoft.cn/assets/soft-logos/adobe-premiere-pro.png",
+"mrjyodxpg45u":"https://www.lezhesoft.cn/assets/soft-logos/adobe-lightroom-classic.png",
+"mrjz2xrx56es":"https://www.lezhesoft.cn/assets/soft-logos/adobe-bridge.png",
+"mrmw1yjf5w59":"https://www.lezhesoft.cn/assets/soft-logos/adobe-incopy.png",
+"mrmvyv98swgv":"https://www.lezhesoft.cn/assets/soft-logos/adobe-character-animator.png",
+"mrmvwr9w08wd":"https://www.lezhesoft.cn/assets/soft-logos/adobe-animate.png",
+"mrsjeqd4pnc9":"https://www.lezhesoft.cn/assets/soft-logos/adobe-camera-raw.png",
+"cec9029aaae27d29a95acfbf":"https://www.lezhesoft.cn/assets/soft-logos/adobe-photoshop-beta.png",
+"mrjyswit178r":"https://www.lezhesoft.cn/assets/soft-logos/adobe-photoshop.webp",
+"adobe-express":"https://www.lezhesoft.cn/assets/soft-logos/adobe-express.svg",
+"adobe-acrobat-reader":"https://www.lezhesoft.cn/assets/soft-logos/adobe-acrobat-reader.svg"
+};
+function applyAdobeIcons(list){if(!ADOBE_ICON_MAP||!list)return;list.forEach(function(s){var u=ADOBE_ICON_MAP[String(s&&s.id||'')];if(u&&String(s.category||'').trim()==='Adobe系列')s.icon_url=u;});}
+function getCachedData(){if(cache.loaded&&cache.software.length>0){applyAdobeIcons(cache.software);return{software:cache.software,categories:cache.categories};}var s=localStorage.getItem(CACHE_KEY);if(s){try{var d=JSON.parse(s);if(d&&Array.isArray(d.software)&&Array.isArray(d.categories)){cache.software=d.software;cache.categories=d.categories;cache.loaded=true;cache.lastFetch=d.timestamp||0;applyAdobeIcons(cache.software);return{software:cache.software,categories:cache.categories};}}catch(e){}}return null;}
 var DB={
 _loadRetryCount:0,
 _loadMaxRetries:5,
@@ -1685,6 +1706,7 @@ if(!s.version)s.version='';
 if(!s.category)s.category='未分类';
 if(!s.size)s.size='—';
 });
+applyAdobeIcons(cache.software);
 cache.loaded=true;
 cache.lastFetch=Date.now();
 window._lezheLoadFailed=false;
