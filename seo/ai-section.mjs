@@ -150,7 +150,9 @@ async function localizeLogos(ROOT, items) {
   const used = new Set();
   let fresh = 0, reused = 0, failed = 0;
   for (const it of items) {
-    const url = picUrlOf(it);
+    // 官网 favicon 可能是 data:image/...;base64 内联图标，同样落盘自托管，避免卡片退化为字母封面
+    const inline = /^data:image\/([a-z0-9.+-]+);base64,([a-z0-9+/=\s]+)$/i.exec(String(it.logo || "").trim());
+    const url = inline ? String(it.logo).trim() : picUrlOf(it);
     if (!url) continue;
     const key = createHash("md5").update(url).digest("hex").slice(0, 10);
     if (existing.has(key)) {
@@ -161,14 +163,20 @@ async function localizeLogos(ROOT, items) {
       continue;
     }
     try {
-      const r = await fetch(url, {
-        signal: AbortSignal.timeout(20000),
-        headers: { "user-agent": "Mozilla/5.0 (compatible; lezhesoft-logo-sync)" },
-      });
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      const type = (r.headers.get("content-type") || "").toLowerCase();
-      if (type && !/^image\//.test(type)) throw new Error(`content-type ${type}`);
-      const buf = Buffer.from(await r.arrayBuffer());
+      let type = "", buf;
+      if (inline) {
+        type = `image/${inline[1].toLowerCase()}`;
+        buf = Buffer.from(inline[2].replace(/\s+/g, ""), "base64");
+      } else {
+        const r = await fetch(url, {
+          signal: AbortSignal.timeout(20000),
+          headers: { "user-agent": "Mozilla/5.0 (compatible; lezhesoft-logo-sync)" },
+        });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        type = (r.headers.get("content-type") || "").toLowerCase();
+        if (type && !/^image\//.test(type)) throw new Error(`content-type ${type}`);
+        buf = Buffer.from(await r.arrayBuffer());
+      }
       if (!buf.length) throw new Error("空文件");
       if (buf.length > 3 * 1024 * 1024) throw new Error(`过大 ${buf.length}B`);
       const urlExt = (url.split("?")[0].match(LOGO_EXT_RE) || [])[1] || "";
@@ -178,6 +186,7 @@ async function localizeLogos(ROOT, items) {
         : type.includes("gif") ? "gif"
         : type.includes("svg") ? "svg"
         : type.includes("avif") ? "avif"
+        : type.includes("x-icon") || type.includes("vnd.microsoft.icon") ? "ico"
         : urlExt || "png").toLowerCase();
       const name = `${key}.${ext}`;
       await writeFile(join(dir, name), buf);
