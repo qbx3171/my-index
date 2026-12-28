@@ -135,12 +135,38 @@ if (!tree.length) {
   process.exit(0);
 }
 
-// 4. 建 tree → commit → 更新 ref
-const newTree = await api("git/trees", { base_tree: baseCommit.tree.sha, tree }, "POST");
-const commit = await api(
-  "git/commits",
-  { message: msg, tree: newTree.sha, parents: [ref.object.sha] },
-  "POST"
-);
-await api(`git/refs/heads/${BRANCH}`, { sha: commit.sha, force: false }, "PATCH");
-console.log(`✅ 已提交并推送: ${commit.sha.slice(0, 7)}（${realItems.length} 个文件）`);
+// 4. 分块建 tree → commit → 更新 ref。
+// 大批站点重建可能一次修改数百个文件，GitHub 对大 tree 的 POST 容易超时（422）。
+// 每块单独提交，后续块以上一块 tree 为 base；失败重跑时内容级去重会跳过已推送块。
+const CHUNK_SIZE = 60;
+let parentSha = ref.object.sha;
+let parentTree = baseCommit.tree.sha;
+let lastCommit = null;
+for (let offset = 0; offset < tree.length; offset += CHUNK_SIZE) {
+  const chunk = tree.slice(offset, offset + CHUNK_SIZE);
+  const part = Math.floor(offset / CHUNK_SIZE) + 1;
+  const parts = Math.ceil(tree.length / CHUNK_SIZE);
+  const commitMsg = parts > 1 ? `${msg} (${part}/${parts})` : msg;
+  let pushed = false;
+  for (let attempt = 0; attempt < 2 && !pushed; attempt += 1) {
+    // 仓库存在并发自动提交：每次更新 ref 前重新取最新 HEAD，避免旧 base 导致非快进。
+    const latestRef = await api(`git/ref/heads/${BRANCH}`);
+    const latestCommit = await api(`git/commits/${latestRef.object.sha}`);
+    const newTree = await api("git/trees", { base_tree: latestCommit.tree.sha, tree: chunk }, "POST");
+    lastCommit = await api(
+      "git/commits",
+      { message: commitMsg, tree: newTree.sha, parents: [latestRef.object.sha] },
+      "POST"
+    );
+    try {
+      await api(`git/refs/heads/${BRANCH}`, { sha: lastCommit.sha, force: false }, "PATCH");
+      pushed = true;
+    } catch (e) {
+      if (attempt === 1 || !/422/.test(e.message)) throw e;
+      console.log(`  ↻ 分块 ${part}/${parts} 遇到并发更新，基于最新 HEAD 重试`);
+    }
+  }
+  parentSha = lastCommit.sha;
+  console.log(`  ✅ 分块 ${part}/${parts}：${chunk.length} 个文件，提交 ${lastCommit.sha.slice(0, 7)}`);
+}
+console.log(`✅ 已提交并推送: ${lastCommit.sha.slice(0, 7)}（${realItems.length} 个文件，${Math.ceil(tree.length / CHUNK_SIZE)} 个分块提交）`);
