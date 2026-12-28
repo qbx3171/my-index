@@ -4,6 +4,7 @@
  * 产物：/soft/*.html  /cat/*.html  /tutorial/*.html  sitemap.xml  sitemap.html
  * 运行：node seo/generate.mjs
  */
+import { existsSync } from "node:fs";
 import { mkdir, writeFile, rm, readFile, readdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -150,12 +151,34 @@ const TEXT_FIXUPS = [
   // Windows 11：代理对这篇描述有两个稳定损坏点（8 副本合并 + 单条重拉后仍残留）
   { id: "d05e874d28573342261a189c", field: "description", from: /进\uFFFD+了全面升级/, to: "进行了全面升级" },
 ];
+// 外链图床 i.imgs.ovh 截图站内自托管（2026-12-28）：
+// 图床在浏览器并发加载时限流/防盗链导致详情页截图被 onerror 隐藏，
+// 已把全部外链截图下载到 assets/soft-shots/（文件名取 URL 文件名前 10 位 + 扩展名）。
+// 仅当站内文件真实存在时才替换，避免产生 404。
+const SHOTS_DIR = join(ROOT, "assets", "soft-shots");
+function localizeShotUrl(u) {
+  if (typeof u !== "string" || !u.includes("i.imgs.ovh/")) return u;
+  const file = u.split("?")[0].split("/").pop() || "";
+  const dot = file.lastIndexOf(".");
+  if (dot < 10) return u;
+  const stem = file.slice(0, dot), ext = file.slice(dot + 1).toLowerCase();
+  if (!/^[0-9a-f]{32}$/i.test(stem)) return u;
+  const local = stem.slice(0, 10) + "." + ext;
+  if (!existsSync(join(SHOTS_DIR, local))) return u;
+  return `https://www.lezhesoft.cn/assets/soft-shots/${local}`;
+}
 function applyFixups(rows) {
   for (const row of rows) {
     for (const fx of TEXT_FIXUPS) {
       if (fx.id && row.id !== fx.id) continue;
       const v = row[fx.field];
       if (typeof v === "string" && fx.from.test(v)) row[fx.field] = v.replace(fx.from, fx.to);
+    }
+    let shots = row.screenshots;
+    if (typeof shots === "string") { try { shots = JSON.parse(shots); } catch { shots = shots.split(",").map((x) => x.trim()).filter(Boolean); } }
+    if (Array.isArray(shots) && shots.length) {
+      const mapped = shots.map(localizeShotUrl);
+      if (mapped.some((u, i) => u !== shots[i])) row.screenshots = mapped;
     }
   }
   return rows;

@@ -236,9 +236,17 @@ function markRevSynced(v){try{sessionStorage.setItem(REV_SYNC_KEY,String(v));}ca
    build=11-06、rev=11-14，rev-build≈7.65 天 > 3 天）。改为锚定当前时间：3 天内改过后台且 rev>build 即走实时，
    防 ancient rev 的本意不变（now-rev 很大同样会被挡）。 */
 function revIsNewer(rev,build){return !!(rev&&build&&rev>build&&Date.now()-rev<259200000);}
+function localizeShotUrl(u){
+if(typeof u!=='string'||u.indexOf('i.imgs.ovh/')<0)return u;
+var file=u.split('?')[0].split('/').pop()||'';
+var dot=file.lastIndexOf('.');if(dot<10)return u;
+var stem=file.slice(0,dot),ext=file.slice(dot+1).toLowerCase();
+if(!/^[0-9a-f]{32}$/i.test(stem))return u;
+return 'https://www.lezhesoft.cn/assets/soft-shots/'+stem.slice(0,10)+'.'+ext;
+}
 function normalizeSoft(s){
 if(typeof s.screenshots==='string'){try{s.screenshots=JSON.parse(s.screenshots);}catch(e){s.screenshots=s.screenshots.split(',').map(function(x){return x.trim();}).filter(Boolean);}}
-	s.screenshots=safeArray(s.screenshots);
+	s.screenshots=safeArray(s.screenshots).map(localizeShotUrl);
 if(!s.changelog)s.changelog='';
 if(!s.requirements)s.requirements='';
 if(typeof s.platforms==='string')s.platforms=s.platforms.split(',').map(function(p){return p.trim();}).filter(Boolean);

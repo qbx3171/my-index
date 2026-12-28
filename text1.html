@@ -3452,6 +3452,7 @@
         var supabaseClient = (typeof supabase !== 'undefined') ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) :
             null;
         if (!supabaseClient) console.error('Supabase library not loaded.');
+        function localizeShotUrl(u){if(typeof u!=='string'||u.indexOf('i.imgs.ovh/')<0)return u;var file=u.split('?')[0].split('/').pop()||'';var dot=file.lastIndexOf('.');if(dot<10)return u;var stem=file.slice(0,dot),ext=file.slice(dot+1).toLowerCase();if(!/^[0-9a-f]{32}$/i.test(stem))return u;return 'https://www.lezhesoft.cn/assets/soft-shots/'+stem.slice(0,10)+'.'+ext;}
 
         var QUOTES = [
             "生活就像一盒巧克力，你永远不知道下一颗是什么味道。",
@@ -3592,6 +3593,7 @@
                     ];
                     cache.software.forEach(function(s) {
                         if (!s.screenshots) s.screenshots = [];
+                        if (Array.isArray(s.screenshots)) s.screenshots = s.screenshots.map(localizeShotUrl);
                         if (!s.changelog) s.changelog = '';
                         if (!s.requirements) s.requirements = '';
                         if (!s.platforms) s.platforms = [];
