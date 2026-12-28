@@ -221,20 +221,54 @@ try {
   }
 } catch (e) { console.warn("软件每日追加层读取失败（不影响主流程）：" + e.message); }
 
-// 合规与信誉过滤（2026-12-28）：历史库含 Adobe 商业软件、激活/补丁/特别版等记录。
-// anon 无法删除数据库行，因此在静态生成层统一剔除，避免侧栏、详情页、分类页与 sitemap 继续输出高风险内容。
+// Adobe 官方产品信息母本（2026-12-28 恢复）：
+// 保留原 Adobe 分类与正规产品页面 ID，但把下载地址替换为 Adobe 官网，清除历史破解/激活文案。
+// 激活工具、注册机、补丁等不在母本中的 Adobe 记录会被移除。
+try {
+  const { readFileSync: rfs, existsSync: exf } = await import("node:fs");
+  const adobePath = join(ROOT, "seo", "adobe-master.json");
+  if (exf(adobePath)) {
+    const master = JSON.parse(rfs(adobePath, "utf8"));
+    const rows = Array.isArray(master.softs) ? master.softs : [];
+    const keepIds = new Set(rows.map((s) => String(s.id || "")));
+    let removed = 0;
+    for (let i = softs.length - 1; i >= 0; i -= 1) {
+      if (String(softs[i].category || "").trim() === "Adobe系列" && !keepIds.has(String(softs[i].id || ""))) {
+        softs.splice(i, 1); removed += 1;
+      }
+    }
+    let healed = 0;
+    for (const clean of rows) {
+      const row = softs.find((s) => String(s.id || "") === String(clean.id || ""));
+      if (row) {
+        for (const [k, v] of Object.entries(clean)) if (!k.startsWith("_")) row[k] = v;
+        healed += 1;
+      } else {
+        const extra = {};
+        for (const [k, v] of Object.entries(clean)) if (!k.startsWith("_")) extra[k] = v;
+        softs.push(extra);
+      }
+    }
+    await writeFile(join(ROOT, "data", "adobe.json"), JSON.stringify({ v: 1, softs: rows }, null, 2), "utf8");
+    console.log(`Adobe 官方信息母本：恢复 ${rows.length} 款，覆盖 ${healed} 款，移除激活/补丁记录 ${removed} 款`);
+  }
+} catch (e) {
+  console.warn("Adobe 官方信息母本读取失败：" + e.message);
+}
+
+// 合规与信誉过滤：仅拦截激活、补丁、绕过正版验证等记录；Adobe 正规产品信息由上方母本恢复。
 const RESTRICTED_SOFT_NAME = /(激活版|特别版|解锁版|直装激活|通用补丁|一键激活|汉化激活|去广告专业版|全套插件一键安装包|一键安装包\s*Pro|系统激活密钥|正版密钥)/i;
 const RESTRICTED_SOFT_COPY = /(已去除收费联网限制|激活码随便填|已解锁专业版|Adobe\s* Activation\s*Tool|GenP\s*Adobe)/i;
 const isRestrictedSoft = (s) => {
   const name = String(s.name || "");
   const copy = [s.description, s.detail].map((v) => String(v || "")).join(" ");
-  return String(s.category || "").trim() === "Adobe系列" || RESTRICTED_SOFT_NAME.test(name) || RESTRICTED_SOFT_COPY.test(copy);
+  return RESTRICTED_SOFT_NAME.test(name) || RESTRICTED_SOFT_COPY.test(copy);
 };
 let restrictedCount = 0;
 for (let i = softs.length - 1; i >= 0; i -= 1) {
   if (isRestrictedSoft(softs[i])) { softs.splice(i, 1); restrictedCount += 1; }
 }
-if (restrictedCount) console.log(`合规过滤：移除 ${restrictedCount} 款 Adobe/激活/补丁/特别版历史记录（仅静态展示层）`);
+if (restrictedCount) console.log(`合规过滤：移除 ${restrictedCount} 款激活/补丁/特别版历史记录（仅静态展示层）`);
 
 // 友情链接：表未建/读不到时降级为空数组，静态 HTML 保留原有友链兜底（不阻断生成）。
 let friendLinks = [];

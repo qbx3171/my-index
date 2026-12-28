@@ -313,6 +313,7 @@ export function renderSoftPage(soft, related = [], opts = {}) {
   const id = pick(soft, ["id"]);
   const name = pick(soft, ["name"], id);
   const category = pick(soft, ["category"], "软件库");
+  const isAdobeInfo = category === "Adobe系列";
   const version = pick(soft, ["version"]);
   const description = pick(soft, ["description"], `${name}免费下载，附安装教程。`);
   const downloadUrl = pick(soft, ["download_url", "free_link"]);
@@ -378,7 +379,7 @@ export function renderSoftPage(soft, related = [], opts = {}) {
         description: metaDesc,
         image: iconUrl || undefined,
         dateModified: date || undefined,
-        offers: { "@type": "Offer", price: String(price), priceCurrency: "CNY" },
+        ...(isAdobeInfo ? {} : { offers: { "@type": "Offer", price: String(price), priceCurrency: "CNY" } }),
         author: { "@type": "Organization", name: "乐哲软件", url: `${SITE}/` },
       }) +
       jsonLd({
@@ -397,30 +398,30 @@ ${crumb([
   { name: category, url: catUrl(category) },
   { name },
 ])}
-<h1>${esc(name)}下载</h1>
+<h1>${esc(name)}${isAdobeInfo ? "" : "下载"}</h1>
 <div class="meta">
 ${version ? `<span>版本：${esc(version)}</span>` : ""}
 ${platforms ? `<span>平台：${esc(platforms)}</span>` : ""}
 <span>分类：${esc(category)}</span>
 ${date ? `<span>更新：${esc(String(date).slice(0, 10))}</span>` : ""}
-<span>价格：${price > 0 ? `¥${price}` : "免费"}</span>
+<span>${isAdobeInfo ? "获取方式：Adobe 官方网站" : `价格：${price > 0 ? `¥${price}` : "免费"}`}</span>
 </div>
 <h2>软件简介</h2>
 <p>${esc(description)}</p>
-${downloadUrl ? `<a class="btn" href="${esc(downloadUrl)}" rel="nofollow">立即下载 ${esc(name)}</a>` : ""}
-${shotBlock(soft)}
+${downloadUrl ? `<a class="btn" href="${esc(downloadUrl)}" rel="nofollow noopener" target="_blank">${isAdobeInfo ? "访问 Adobe 官方网站" : `立即下载 ${esc(name)}`}</a>` : ""}
+${isAdobeInfo ? "" : shotBlock(soft)}
 <h2>版本与参数信息</h2>
 <ul>
-<li>当前收录版本：${version ? `v${esc(version)}` : "以安装包装载版本为准"}</li>
+<li>当前收录版本：${version ? `v${esc(version)}` : isAdobeInfo ? "以 Adobe 官网为准" : "以安装包装载版本为准"}</li>
 <li>支持平台：${platforms ? esc(platforms) : "以软件官方说明为准"}</li>
 ${soft.size ? `<li>文件大小：${esc(soft.size)}</li>` : ""}
 <li>所属分类：${esc(category)}</li>
 ${date ? `<li>收录/更新日期：${esc(String(date).slice(0, 10))}</li>` : ""}
-<li>授权方式：${price > 0 ? `¥${price}` : "免费下载"}</li>
+<li>授权方式：${isAdobeInfo ? "商业软件或官方免费方案，具体许可与价格以 Adobe 官网为准" : price > 0 ? `¥${price}` : "免费下载"}</li>
 </ul>
-<h2>下载与安装说明</h2>
-<p>${esc(name)}由乐哲软件收录整理。下载前请确认系统环境满足软件运行要求并阅读软件许可协议；安装过程中如遇缺少运行库、权限提示或报错代码等问题，可先核对安装包完整性，并参考站内相关教程或软件官方文档排查。具体功能与版本说明以软件官方发布为准。</p>
-<div class="cta"><strong>本站软件全部免费下载。</strong>注册登录后可解锁更高速通道与更高的每日下载次数，完全免费，无需付费开通。<a href="${SITE}/">免费注册 →</a></div>
+<h2>${isAdobeInfo ? "官方获取与使用说明" : "下载与安装说明"}</h2>
+<p>${isAdobeInfo ? `${esc(name)}由乐哲软件整理产品功能、支持平台与官方入口。请前往 Adobe 官方网站确认当前版本、系统要求、订阅方案与许可条款；本站不托管商业软件安装包，也不提供破解、激活或绕过正版验证的内容。` : `${esc(name)}由乐哲软件收录整理。下载前请确认系统环境满足软件运行要求并阅读软件许可协议；安装过程中如遇缺少运行库、权限提示或报错代码等问题，可先核对安装包完整性，并参考站内相关教程或软件官方文档排查。具体功能与版本说明以软件官方发布为准。`}</p>
+<div class="cta">${isAdobeInfo ? `<strong>本站仅提供 Adobe 官方产品信息与入口。</strong>不提供破解、激活补丁或绕过正版验证的内容。<a href="${SITE}/cat/adobe.html">查看 Adobe 系列 →</a>` : `<strong>本站软件全部免费下载。</strong>注册登录后可解锁更高速通道与更高的每日下载次数，完全免费，无需付费开通。<a href="${SITE}/">免费注册 →</a>`}</div>
 ${relatedBlock(opts.mixedRelated ? "同类与热门软件" : "同分类软件", related)}${relatedBlock("相关教程", opts.tutorials || [])}
 </main>
 ${foot(canonical)}`;
@@ -431,34 +432,38 @@ ${foot(canonical)}`;
 
 export function renderCategoryPage(category, rows = []) {
   const canonical = catUrl(category);
+  const isAdobe = category === "Adobe系列";
   // 「办公软件」这类本身已含“软件”的分类，避免出现「办公软件软件下载大全」
-  const label = /(软件|工具|系列)$/.test(category) ? `${category}下载大全` : `${category}软件下载大全`;
+  const label = isAdobe ? "Adobe 系列官方产品信息" : /(软件|工具|系列)$/.test(category) ? `${category}下载大全` : `${category}软件下载大全`;
   const title = `${label}_共${rows.length}款 - 乐哲软件`;
   const topNames = rows.slice(0, 6).map((r) => pick(r, ["name"])).filter(Boolean);
   // 「安卓软件」「实用工具」这类分类名本身已含"软件/工具"，再拼一次会出现「7款安卓软件软件」
-  // 只认"软件/工具"结尾；「Adobe系列」「插件管理」这类仍需补"软件"，否则"17款Adobe系列"缺名词
   const noun = /(软件|工具)$/.test(category) ? "" : "软件";
-  const desc = `乐哲软件${category}分类页，共收录${rows.length}款${category}${noun}，涵盖${topNames.join("、")}等工具，每款均标注版本号、更新日期、支持平台与官方网站，并提供中文功能介绍和安装使用说明。列表持续更新，帮助你快速找到合适的${category}${noun}。`;
+  const desc = isAdobe
+    ? `乐哲软件 Adobe 系列分类整理 Photoshop、Illustrator、Premiere Pro、After Effects、Acrobat 等 Adobe 官方产品信息，涵盖 ${rows.length} 款产品与官方入口。页面标注功能、支持平台和官方网站，不提供商业软件安装包、破解、激活或绕过正版验证的内容。`
+    : `乐哲软件${category}分类页，共收录${rows.length}款${category}${noun}，涵盖${topNames.join("、")}等工具，每款均标注版本号、更新日期、支持平台与官方网站，并提供中文功能介绍和安装使用说明。列表持续更新，帮助你快速找到合适的${category}${noun}。`;
   // 分类导语：用真实数据拼，避免与其他分类页雷同（同时解决小分类正文过薄）
   const newest = rows[0] || {};
   const newestName = pick(newest, ["name"]);
   const newestVer = pick(newest, ["version"]);
   const newestDate = pick(newest, ["date", "created_at"]);
   const newestPlatform = platformLabel(newest);
-  const intro = [
-    `${category}分类目前收录 ${rows.length} 款软件${topNames.length ? `，包括 ${topNames.slice(0, 3).join("、")}` : ""}${
-      rows.length > 3 ? " 等" : ""
-    }。`,
-    newestName
-      ? `最近更新的是 ${newestName}${newestVer ? ` v${newestVer}` : ""}${newestDate ? `（${String(newestDate).slice(0, 10)}）` : ""}${
-          newestPlatform ? `，适用于 ${newestPlatform}` : ""
-        }。`
-      : "",
-    `每款软件都标注了版本号、更新时间与支持平台，点开即可查看功能介绍、安装步骤与下载入口。`,
-    rows.length >= 2 ? `列表按最近更新排序，方便你判断版本新旧。` : "该分类下目前只有一款软件，后续会随资源更新持续补充。",
-  ]
-    .filter(Boolean)
-    .join("");
+  const intro = isAdobe
+    ? `Adobe 系列分类目前整理 ${rows.length} 款产品的官方信息，包括 ${topNames.slice(0, 3).join("、")}${rows.length > 3 ? " 等" : ""}。每款产品均标注主要功能、支持平台与 Adobe 官方入口。本站仅提供产品信息和官网链接，不托管商业软件安装包，也不提供破解、激活补丁或绕过正版验证的内容。版本、订阅方案、许可条款与系统要求请以 Adobe 官方发布为准。`
+    : [
+        `${category}分类目前收录 ${rows.length} 款软件${topNames.length ? `，包括 ${topNames.slice(0, 3).join("、")}` : ""}${
+          rows.length > 3 ? " 等" : ""
+        }。`,
+        newestName
+          ? `最近更新的是 ${newestName}${newestVer ? ` v${newestVer}` : ""}${newestDate ? `（${String(newestDate).slice(0, 10)}）` : ""}${
+              newestPlatform ? `，适用于 ${newestPlatform}` : ""
+            }。`
+          : "",
+        `每款软件都标注了版本号、更新时间与支持平台，点开即可查看功能介绍、安装步骤与下载入口。`,
+        rows.length >= 2 ? `列表按最近更新排序，方便你判断版本新旧。` : "该分类下目前只有一款软件，后续会随资源更新持续补充。",
+      ]
+        .filter(Boolean)
+        .join("");
   const html = head(
     title,
     desc.slice(0, 158),
@@ -495,7 +500,7 @@ export function renderCategoryPage(category, rows = []) {
 ${crumb([{ name: "首页", url: `${SITE}/` }, { name: category }])}
 <h1>${esc(label)}</h1>
 <p>${esc(intro)}</p>
-<h2>${esc(/软件$/.test(category) ? `${category}列表` : `${category}软件列表`)}（${rows.length} 款）</h2>
+<h2>${esc(isAdobe ? "Adobe 官方产品列表" : /软件$/.test(category) ? `${category}列表` : `${category}软件列表`)}（${rows.length} 款）</h2>
 <ul>
 ${rows
   .map((r) => {

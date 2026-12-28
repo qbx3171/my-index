@@ -173,7 +173,6 @@ initSupabase();if(!supabaseClient){if(!silent)toast('服务未加载，请刷新
 function isAllowedSoft(s){
 var name=String((s&&s.name)||''),cat=String((s&&s.category)||'').trim();
 var copy=String((s&&s.description)||'')+' '+String((s&&s.detail)||'');
-if(cat==='Adobe系列')return false;
 if(/(激活版|特别版|解锁版|直装激活|通用补丁|一键激活|汉化激活|去广告专业版|全套插件一键安装包|一键安装包\s*Pro|系统激活密钥|正版密钥)/i.test(name))return false;
 if(/(已去除收费联网限制|激活码随便填|已解锁专业版|Adobe\s*Activation\s*Tool|GenP\s*Adobe)/i.test(copy))return false;
 return true;
@@ -200,6 +199,23 @@ function getCachedData(freshOnly){if(cache.loaded&&cache.software.length>0)retur
      ③ localStorage 上次结果（10 分钟内）          ← 断网兜底
    快照与 REST 同为 select('*') 同字段，详情弹层不会缺字段。 */
 var SNAP_URL='/data/software.json';
+/* Adobe 官方产品信息母本：数据库历史行仍含旧文案，前端 REST 路径也统一用干净母本覆盖。 */
+var ADOBE_MASTER_URL='/data/adobe.json';
+var ADOBE_SOFT_MASTER=[];
+var ADOBE_MASTER_P=fetch(ADOBE_MASTER_URL,{cache:'force-cache'}).then(function(r){return r.ok?r.json():null;}).then(function(d){ADOBE_SOFT_MASTER=d&&Array.isArray(d.softs)?d.softs:[];return ADOBE_SOFT_MASTER;}).catch(function(){ADOBE_SOFT_MASTER=[];return [];});
+function applyAdobeMaster(d){
+if(!d||!Array.isArray(d.software)||!ADOBE_SOFT_MASTER.length)return d;
+var map={};ADOBE_SOFT_MASTER.forEach(function(s){map[String(s.id||'')]=s;});
+var out=[];var seen={};
+d.software.forEach(function(s){
+var id=String((s&&s.id)||'');
+if(String((s&&s.category)||'')==='Adobe系列'&&!map[id])return;
+if(map[id]){var clean=map[id];var merged={};for(var k in s)merged[k]=s[k];for(var j in clean)merged[j]=clean[j];merged.views=(s&&s.views)||0;merged.downloads=(s&&s.downloads)||0;merged.created_at=(s&&s.created_at)||clean.date||'';out.push(merged);seen[id]=true;}else out.push(s);
+});
+ADOBE_SOFT_MASTER.forEach(function(s){if(!seen[String(s.id||'')])out.push(s);});
+var cats=Array.isArray(d.categories)?d.categories.slice():[];if(cats.indexOf('Adobe系列')<0)cats.push('Adobe系列');
+return{software:out,categories:cats,build:d.build,v:d.v,count:out.length};
+}
 /* ── 后台即时可见（2026-11-06） ────────────────────────────────────────────────
    问题：后台点保存写的是 Supabase，线上列表读的是 CI 每 5 分钟重建的静态快照，
    一条改动最坏要等「cron 命中 + 生成 1~2 分钟 + Pages 构建」约 9 分钟才上线。
@@ -236,6 +252,7 @@ if(!s.size)s.size='—';
 }
 /* 归一化 + 落地到 cache 并持久化。快照与 REST 共用，保证两条路径的数据形状完全一致。 */
 function commitSnapshot(d){
+d=applyAdobeMaster(d);
 /* 数据侧防御（2026-12-07）：过滤外部注入的测试/占位行（name 以 __ 开头或 category=测试），快照与 REST 两条路径共用 */
 var _sw=Array.isArray(d.software)?d.software:[];
 cache.software=_sw.filter(function(s){var n=String((s&&s.name)||'').trim(),c=String((s&&s.category)||'').trim();return !/^__/.test(n)&&c!=='测试'&&isAllowedSoft(s);});
@@ -262,7 +279,8 @@ var r=await p;
 if(!r||!r.ok)return null;
 var d=await r.json();
 if(!d||!Array.isArray(d.software)||d.software.length===0)return null;
-return d;
+await ADOBE_MASTER_P;
+return applyAdobeMaster(d);
 }catch(e){
 console.warn('[DB] 静态快照不可用，回落 REST：',e&&e.message);
 return null;
@@ -357,6 +375,7 @@ var[softRes,catRes]=await Promise.all([supabaseClient.from('software').select('*
 if(softRes.error)throw softRes.error;
 if(catRes.error)throw catRes.error;
 this._loadRetryCount=0;
+await ADOBE_MASTER_P;
 commitSnapshot({software:Array.isArray(softRes.data)?softRes.data:[],categories:(catRes.data&&catRes.data.length)?catRes.data.map(function(item){return item.name;}):['设计工具','开发工具','办公软件','媒体工具','实用工具']});
 return{software:cache.software,categories:cache.categories};
 },
@@ -676,7 +695,7 @@ var currentView='grid';
 function applyViewMode(){var grid=document.getElementById('listGrid');if(!grid)return;grid.querySelectorAll('.software-card').forEach(function(card){if(currentView==='list')card.classList.add('list-mode');else card.classList.remove('list-mode');});}
 var viewToggleEl=document.getElementById('viewToggle');
 if(viewToggleEl){viewToggleEl.addEventListener('click',function(e){var btn=e.target.closest('button');if(!btn)return;if(btn.classList.contains('active'))return;currentView=btn.dataset.view;this.querySelectorAll('button').forEach(function(b){b.classList.remove('active');});btn.classList.add('active');applyViewMode();});}
-var GROUP_CONFIG={groups:[{id:'creative',name:'创意设计',icon:'🎨',cats:['设计工具','媒体工具']},{id:'dev',name:'开发编程',icon:'💻',cats:['开发工具']},{id:'office',name:'办公效率',icon:'📋',cats:['办公软件','实用工具']}],fallbackGroup:{id:'other',name:'其他分类',icon:'📁',cats:[]}};
+var GROUP_CONFIG={groups:[{id:'creative',name:'创意设计',icon:'🎨',cats:['设计工具','媒体工具','Adobe系列']},{id:'dev',name:'开发编程',icon:'💻',cats:['开发工具']},{id:'office',name:'办公效率',icon:'📋',cats:['办公软件','实用工具']}],fallbackGroup:{id:'other',name:'其他分类',icon:'📁',cats:[]}};
 function getGroupStates(){try{var raw=localStorage.getItem('lezhe_group_states');if(raw)return JSON.parse(raw);}catch(e){}return{};}
 function saveGroupStates(states){try{localStorage.setItem('lezhe_group_states',JSON.stringify(states));}catch(e){}}
 function toggleGroup(groupId){var states=getGroupStates();states[groupId]=!states[groupId];saveGroupStates(states);Render.renderCategories(document.getElementById('categoryList'),App.currentCategory==='all'?null:App.currentCategory,function(cat){App.goList(cat);});}
