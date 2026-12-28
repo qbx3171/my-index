@@ -1623,7 +1623,7 @@ function timeAgo(d){if(!d)return '刚刚';var n=new Date(),diff=Math.max(0,n-new
 function saveCacheToStorage(){
 try{localStorage.setItem(CACHE_KEY,JSON.stringify({software:cache.software,categories:cache.categories,timestamp:Date.now()}));return;}catch(e){}
 try{
-var light=cache.software.map(function(s){return{id:s.id,name:s.name,category:s.category,version:s.version,icon:s.icon,size:s.size,platforms:s.platforms,description:s.description,views:s.views,downloads:s.downloads,created_at:s.created_at,updated_at:s.updated_at};});
+var light=cache.software.map(function(s){return{id:s.id,name:s.name,category:s.category,version:s.version,icon:s.icon,icon_url:s.icon_url,screenshots:s.screenshots,size:s.size,platforms:s.platforms,description:s.description,views:s.views,downloads:s.downloads,created_at:s.created_at,updated_at:s.updated_at};});
 localStorage.setItem(CACHE_KEY,JSON.stringify({software:light,categories:cache.categories,timestamp:Date.now()}));
 }catch(e2){}
 }
